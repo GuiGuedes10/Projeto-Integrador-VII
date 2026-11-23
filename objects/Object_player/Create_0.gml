@@ -15,6 +15,10 @@ _cooldown = 15;
 dash_range = 100
 dash_cooldown = 0
 dash_cooldown_max = 60
+dash_cooldown_duration = dash_cooldown_max
+dash_bar_width = 24;
+dash_bar_height = 3;
+dash_bar_offset = 4;
 dash_started = false
 
 _impact_force = 8; 

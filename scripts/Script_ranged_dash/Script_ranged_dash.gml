@@ -2,6 +2,7 @@ function Script_ranged_dash() {
     if (dash_started) return;
 
     dash_cooldown = 15;
+    dash_cooldown_duration = dash_cooldown;
     dash_started = true;
 
     var _dir = dash_direction;

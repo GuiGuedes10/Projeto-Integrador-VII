@@ -4,6 +4,7 @@ function Script_meele_dash() {
 
     if (!dash_started) {
         dash_cooldown = dash_cooldown_max;
+        dash_cooldown_duration = dash_cooldown;
 
         begin_x = x;
         begin_y = y;
