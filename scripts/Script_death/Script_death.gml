@@ -33,9 +33,12 @@ function Script_death(){
         healing_received: total_healing_received,
         potions_collected: total_potions_collected,
         levels_gained: total_levels_gained,
+        perks_collected: variable_global_exists("perks_collected") ? global.perks_collected : [],
         reward_profile: {
-            name: "survival_priority_v1",
+            name: "survival_priority_edge_v1",
             per_second_alive: PLAYER_AI_SURVIVAL_REWARD_PER_SECOND,
+            near_edge_penalty_per_second: PLAYER_AI_EDGE_PENALTY_PER_SECOND,
+            edge_penalty_start_proximity: PLAYER_AI_EDGE_PENALTY_START,
             per_damage_dealt: PLAYER_AI_DAMAGE_REWARD,
             per_kill: PLAYER_AI_KILL_REWARD,
             per_damage_taken: -0.6,
@@ -59,12 +62,19 @@ function Script_death(){
         player_perception: {
             radius: PLAYER_AI_PERCEPTION_RADIUS,
             enemy_count_limit: PLAYER_AI_ENEMY_COUNT_LIMIT,
+            input_order: ["nearest_enemy_distance", "health_ratio", "nearest_enemy_direction", "dash_ready", "nearby_enemy_count", "enemy_up_proximity", "enemy_down_proximity", "enemy_left_proximity", "enemy_right_proximity", "is_ranged", "potion_proximity", "potion_dx", "potion_dy", "xp_proximity", "xp_dx", "xp_dy", "left_edge_proximity", "right_edge_proximity", "top_edge_proximity", "bottom_edge_proximity"],
             sector_order: ["up", "down", "left", "right"],
             resource_input_order: ["potion_proximity", "potion_dx", "potion_dy", "xp_proximity", "xp_dx", "xp_dy"],
+            boundary_input_order: ["left_edge_proximity", "right_edge_proximity", "top_edge_proximity", "bottom_edge_proximity"],
+            boundary_encoding: "1 at edge; fades to 0 at half room width or height",
             proximity_encoding: "1 - distance / radius; empty = 0"
         },
-        director_model_id: (global.ia_director == "Q_TABLE") ? global.director_model_id : noone,
-        director_implementation_version: (global.ia_director == "Q_TABLE") ? DIRECTOR_Q_IMPLEMENTATION_VERSION : noone,
+        director_model_type: global.ia_director,
+        director_model_id: global.director_model_id,
+        director_implementation_version: (global.ia_director == "Q_TABLE") ? DIRECTOR_Q_IMPLEMENTATION_VERSION
+            : ((global.ia_director == "FSM") ? DIRECTOR_FSM_IMPLEMENTATION_VERSION : DIRECTOR_UTILITY_IMPLEMENTATION_VERSION),
+        director_learning: variable_global_exists("director_telemetry") ? global.director_telemetry : noone,
+        director_actions: ["NO_SPAWN", "FAST_SWARM", "TANK_FRONT", "FAST_HIGH_DAMAGE_MIXED", "BALANCED_FRONT", "MAX_ENEMY_SWARM"],
         player_brain: noone, 
         q_table: noone       
     };

@@ -1,6 +1,7 @@
 function Script_init_perks() {
     global.perk_list = [
         {
+            id: "aprendizado",
             title: "Aprendizado",
             description: "+2 Magias de capacidade",
             allowed_characters: ["Ranged"],
@@ -10,6 +11,7 @@ function Script_init_perks() {
             }
         },
         {
+            id: "injecao_adrenalina",
             title: "Injeção de Adrenalina",
             description: "+100 de Vida Máxima",
             allowed_characters: "all", 
@@ -18,6 +20,7 @@ function Script_init_perks() {
             }
         },
         {
+            id: "botas_velocidade",
             title: "Botas da velocidade",
             description: "Aumente sua velocidade em 10%",
             allowed_characters: "all", 
@@ -26,6 +29,7 @@ function Script_init_perks() {
             }
         },
         {
+            id: "melhorar_magia",
             title: "Melhorar magia",
             description: "Aumente seu dano em 10%",
             allowed_characters: ["Ranged"],
@@ -34,6 +38,7 @@ function Script_init_perks() {
             }
         },
 {
+            id: "reforjar",
             title: "Reforjar",
             description: "Aumente o tamanho da espada (la ele kkj)",
             allowed_characters: ["Meele"],
@@ -49,6 +54,7 @@ function Script_init_perks() {
             }
         },
 		{
+		    id: "pequena_companheira",
 		    title: "Pequena companheira",
 		    description: "Invoque uma pequena companheira de batalha que ajudara matar os monstros",
 		    allowed_characters: ["Ranged"],
@@ -71,6 +77,7 @@ function Script_init_perks() {
 		    }
 		},
 		{
+		    id: "melhorar_companheira",
 		    title: "melhorar companheira",
 		    description: "Aumente o dano da sua pequena companheira de batalha",
 		    allowed_characters: ["Ranged"],
@@ -85,6 +92,7 @@ function Script_init_perks() {
 		    }
 		},
 		{
+			id: "poder_tempestade",
 			title: "O poder da tempestade",
 			description: "Altere o tipo de magia lançada por um raio que atinge outros inimigos",
 			allowed_characters: ["Ranged"],
@@ -96,6 +104,7 @@ function Script_init_perks() {
 			}
 		},
 		{
+			id: "poder_gelo",
 			title: "O poder do gelo",
 			description: "Altere o tipo de magia lançada pora um raio de gelo que congela os inimigos",
 			allowed_characters: ["Ranged"],
@@ -107,4 +116,13 @@ function Script_init_perks() {
 			}
 		}
     ];
+}
+
+function Script_record_perk(_perk) {
+    if (!variable_global_exists("perks_collected")) global.perks_collected = [];
+
+    array_push(global.perks_collected, {
+        id: _perk.id,
+        title: _perk.title
+    });
 }

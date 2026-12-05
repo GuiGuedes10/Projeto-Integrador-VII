@@ -51,6 +51,8 @@ ai_mode_changed = false;
 total_healing_received = 0;
 total_potions_collected = 0;
 total_levels_gained = 0;
+// Registro por partida para a telemetria; repeticoes representam melhorias acumuladas.
+global.perks_collected = [];
 
 instance_create_layer(x, y, layer, Object_shadow, {
     target: id

@@ -16,6 +16,18 @@ function Script_player_ai_update(_terminal = false) {
     var _observation = Script_player_ai_observe(_player);
     var _frame_reward = _is_dead ? -300.0 : PLAYER_AI_SURVIVAL_REWARD_PER_SECOND / game_get_speed(gamespeed_fps);
 
+    // Penalidade suave quando qualquer entrada de proximidade da borda excede o limite.
+    if (!_is_dead) {
+        var _edge_proximity = max(max(_observation.inputs[16], _observation.inputs[17]),
+                                  max(_observation.inputs[18], _observation.inputs[19]));
+        var _edge_penalty_factor = clamp(
+            (_edge_proximity - PLAYER_AI_EDGE_PENALTY_START) / (1 - PLAYER_AI_EDGE_PENALTY_START),
+            0,
+            1
+        );
+        _frame_reward -= PLAYER_AI_EDGE_PENALTY_PER_SECOND * _edge_penalty_factor / game_get_speed(gamespeed_fps);
+    }
+
     // Contadores cumulativos independem do alvo atual e do XP gasto ao subir de nivel.
     _frame_reward += (_player.total_damage_dealt - last_damage_dealt) * PLAYER_AI_DAMAGE_REWARD;
     _frame_reward -= (_player.total_damage_taken - last_damage_taken) * 0.6;

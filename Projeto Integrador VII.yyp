@@ -46,6 +46,7 @@
     {"$GMFolder":"","%Name":"characters","folderPath":"folders/Sprites/characters.yy","name":"characters","resourceType":"GMFolder","resourceVersion":"2.0",},
     {"$GMFolder":"","%Name":"enemy_","folderPath":"folders/Sprites/characters/enemy_.yy","name":"enemy_","resourceType":"GMFolder","resourceVersion":"2.0",},
     {"$GMFolder":"","%Name":"player_","folderPath":"folders/Sprites/characters/player_.yy","name":"player_","resourceType":"GMFolder","resourceVersion":"2.0",},
+    {"$GMFolder":"","%Name":"meele","folderPath":"folders/Sprites/characters/player_/meele.yy","name":"meele","resourceType":"GMFolder","resourceVersion":"2.0",},
     {"$GMFolder":"","%Name":"ranged","folderPath":"folders/Sprites/characters/player_/ranged.yy","name":"ranged","resourceType":"GMFolder","resourceVersion":"2.0",},
     {"$GMFolder":"","%Name":"player_attack_","folderPath":"folders/Sprites/characters/player_attack_.yy","name":"player_attack_","resourceType":"GMFolder","resourceVersion":"2.0",},
     {"$GMFolder":"","%Name":"ranged_","folderPath":"folders/Sprites/characters/player_attack_/ranged_.yy","name":"ranged_","resourceType":"GMFolder","resourceVersion":"2.0",},
@@ -61,7 +62,7 @@
   "isEcma":false,
   "LibraryEmitters":[],
   "MetaData":{
-    "IDEVersion":"2026.1.0.27",
+    "IDEVersion":"2026.1.1.34",
   },
   "name":"Projeto Integrador VII",
   "resources":[
@@ -148,6 +149,7 @@
     {"id":{"name":"Sprite_ice","path":"sprites/Sprite_ice/Sprite_ice.yy",},},
     {"id":{"name":"Sprite_life_hud","path":"sprites/Sprite_life_hud/Sprite_life_hud.yy",},},
     {"id":{"name":"Sprite_life_potion","path":"sprites/Sprite_life_potion/Sprite_life_potion.yy",},},
+    {"id":{"name":"Sprite_meele_idle","path":"sprites/Sprite_meele_idle/Sprite_meele_idle.yy",},},
     {"id":{"name":"Sprite_ragend_idle","path":"sprites/Sprite_ragend_idle/Sprite_ragend_idle.yy",},},
     {"id":{"name":"Sprite_ragend_walk_down","path":"sprites/Sprite_ragend_walk_down/Sprite_ragend_walk_down.yy",},},
     {"id":{"name":"Sprite_ragend_walk_to_the_side","path":"sprites/Sprite_ragend_walk_to_the_side/Sprite_ragend_walk_to_the_side.yy",},},

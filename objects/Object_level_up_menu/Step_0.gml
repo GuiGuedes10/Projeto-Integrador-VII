@@ -3,6 +3,7 @@ if (cooldown > 0) {
 }
 
 if(global.bot_mode != "DESLIGADO"){
+	Script_record_perk(options[index_selecionado]);
 	options[index_selecionado].effect();
     global.game_paused = false;
     instance_destroy();
@@ -24,6 +25,7 @@ if (cooldown <= 0) {
 }
 
 if (Object_input.input_confirm) {
+	Script_record_perk(options[index_selecionado]);
     options[index_selecionado].effect();
     global.game_paused = false;
     instance_destroy();

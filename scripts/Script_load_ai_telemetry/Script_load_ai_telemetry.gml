@@ -4,8 +4,10 @@ function Script_player_ai_model_valid(_model) {
     for (var i = 0; i < array_length(_fields); i++) {
         if (!struct_exists(_model, _fields[i])) return false;
     }
-    if (_model.model_version != PLAYER_AI_MODEL_VERSION || _model.action_version != PLAYER_AI_ACTION_VERSION) return false;
-    if (_model.input_size != PLAYER_AI_INPUT_SIZE || _model.hidden_size != PLAYER_AI_HIDDEN_SIZE || _model.output_size != player_ai_action.count) return false;
+    var _is_previous_model = (_model.model_version == 5 && _model.input_size == 16);
+    var _is_current_model = (_model.model_version == PLAYER_AI_MODEL_VERSION && _model.input_size == PLAYER_AI_INPUT_SIZE);
+    if ((!_is_previous_model && !_is_current_model) || _model.action_version != PLAYER_AI_ACTION_VERSION) return false;
+    if (_model.hidden_size != PLAYER_AI_HIDDEN_SIZE || _model.output_size != player_ai_action.count) return false;
     if (_model.perception_radius != PLAYER_AI_PERCEPTION_RADIUS || _model.enemy_count_limit != PLAYER_AI_ENEMY_COUNT_LIMIT) return false;
     var _weights = [_model.weights_ih, _model.weights_ho];
     var _biases = [_model.bias_h, _model.bias_o];
@@ -54,13 +56,27 @@ function Script_load_ai_telemetry(_filename) {
         if (!Script_player_ai_model_valid(_model)) {
             show_debug_message("Modelo do player incompativel; cerebro atual preservado: " + string(_filename));
         } else {
-            var _brain = new NeuralNetwork(_model.input_size, _model.hidden_size, _model.output_size);
-            _brain.weights_ih = _model.weights_ih;
+            var _brain = new NeuralNetwork(PLAYER_AI_INPUT_SIZE, _model.hidden_size, _model.output_size);
+            if (_model.model_version == 5) {
+                // Mantem o aprendizado antigo e inicializa as novas entradas sem influencia inicial.
+                for (var _h = 0; _h < _model.hidden_size; _h++) {
+                    for (var _i = 0; _i < _model.input_size; _i++) {
+                        _brain.weights_ih[_h][_i] = _model.weights_ih[_h][_i];
+                    }
+                    for (var _i = _model.input_size; _i < PLAYER_AI_INPUT_SIZE; _i++) {
+                        _brain.weights_ih[_h][_i] = 0;
+                    }
+                }
+            } else {
+                _brain.weights_ih = _model.weights_ih;
+            }
             _brain.weights_ho = _model.weights_ho;
             _brain.bias_h = _model.bias_h;
             _brain.bias_o = _model.bias_o;
             global.ai_brain = _brain;
-            global.player_model_id = Script_model_identity_from_save(_data, "player_model_id", "player", _filename);
+            global.player_model_id = (_model.model_version == 5)
+                ? Script_model_identity("player-v6-migrated")
+                : Script_model_identity_from_save(_data, "player_model_id", "player", _filename);
             global.ai_epsilon = (struct_exists(_model, "ai_epsilon") && is_real(_model.ai_epsilon)) ? clamp(_model.ai_epsilon, 0.05, 1) : 0.05;
             global.ai_training_decisions = (struct_exists(_model, "training_decisions") && is_real(_model.training_decisions) && _model.training_decisions >= 0) ? floor(_model.training_decisions) : 0;
             global.ai_melee_training_decisions = (struct_exists(_model, "melee_training_decisions") && is_real(_model.melee_training_decisions) && _model.melee_training_decisions >= 0) ? floor(_model.melee_training_decisions) : 0;

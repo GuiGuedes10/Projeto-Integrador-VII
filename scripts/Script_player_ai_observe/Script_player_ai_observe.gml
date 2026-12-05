@@ -32,6 +32,13 @@ function Script_player_ai_observe(_player) {
     var _dash_ready = (_player.dash_cooldown <= 0 && !_player.dash_started);
     var _potion = Script_player_ai_resource(_player, Object_life_potion);
     var _xp = Script_player_ai_resource(_player, Object_Xp);
+    // Proximidade de cada borda: 1 junto da borda, 0 a meia largura/altura do mapa.
+    var _half_room_width = max(1, room_width * 0.5);
+    var _half_room_height = max(1, room_height * 0.5);
+    var _edge_left = clamp(1 - (_player.x / _half_room_width), 0, 1);
+    var _edge_right = clamp(1 - ((room_width - _player.x) / _half_room_width), 0, 1);
+    var _edge_top = clamp(1 - (_player.y / _half_room_height), 0, 1);
+    var _edge_bottom = clamp(1 - ((room_height - _player.y) / _half_room_height), 0, 1);
     var _inputs = [
         (_enemy == noone) ? 1 : clamp(_distance / 500.0, 0, 1),
         clamp(_player.life / max(1, _player.max_life), 0, 1),
@@ -44,7 +51,8 @@ function Script_player_ai_observe(_player) {
         _proximity[3],
         (_player.object_index == Object_player_ranged) ? 1.0 : 0.0,
         _potion.inputs[0], _potion.inputs[1], _potion.inputs[2],
-        _xp.inputs[0], _xp.inputs[1], _xp.inputs[2]
+        _xp.inputs[0], _xp.inputs[1], _xp.inputs[2],
+        _edge_left, _edge_right, _edge_top, _edge_bottom
     ];
 
     var _actions = [];
