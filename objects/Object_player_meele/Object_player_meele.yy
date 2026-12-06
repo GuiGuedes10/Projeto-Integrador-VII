@@ -34,8 +34,8 @@
   "resourceVersion":"2.0",
   "solid":false,
   "spriteId":{
-    "name":"player_sprite",
-    "path":"sprites/player_sprite/player_sprite.yy",
+    "name":"Sprite_meele_idle",
+    "path":"sprites/Sprite_meele_idle/Sprite_meele_idle.yy",
   },
   "spriteMaskId":null,
   "visible":true,

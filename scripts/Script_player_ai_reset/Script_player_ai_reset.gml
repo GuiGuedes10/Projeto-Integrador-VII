@@ -15,6 +15,11 @@
 #macro PLAYER_AI_EDGE_PENALTY_START 0.75
 #macro PLAYER_AI_DAMAGE_REWARD 0.02
 #macro PLAYER_AI_KILL_REWARD 5
+// Cada kill solta 2-9 orbes, que sao atraidos sozinhos a 150 px: recompensa baixa evita
+// que mergulhar no grupo atras de XP compense o dano recebido.
+#macro PLAYER_AI_XP_PICKUP_REWARD 1
+// Por ponto de vida perdido; com o spawn v2 um acerto tira 10-60, ou seja, -10 a -60.
+#macro PLAYER_AI_DAMAGE_TAKEN_PENALTY 1.0
 // Horizonte de ~20 decisoes (~4 s), compativel com a velocidade com que se morre.
 #macro PLAYER_AI_GAMMA 0.95
 #macro PLAYER_AI_ACTION_VERSION 2

@@ -40,7 +40,7 @@ function Script_death(){
         levels_gained: total_levels_gained,
         perks_collected: variable_global_exists("perks_collected") ? global.perks_collected : [],
         reward_profile: {
-            name: "survival_priority_edge_v3",
+            name: "survival_priority_edge_v4",
             reward_scale: PLAYER_AI_REWARD_SCALE,
             td_error_clip: PLAYER_AI_TD_ERROR_CLIP,
             learning_rate: PLAYER_AI_LEARNING_RATE,
@@ -49,11 +49,11 @@ function Script_death(){
             edge_penalty_start_proximity: PLAYER_AI_EDGE_PENALTY_START,
             per_damage_dealt: PLAYER_AI_DAMAGE_REWARD,
             per_kill: PLAYER_AI_KILL_REWARD,
-            per_damage_taken: -0.6,
+            per_damage_taken: -PLAYER_AI_DAMAGE_TAKEN_PENALTY,
             death: -300,
             gamma: PLAYER_AI_GAMMA
         },
-        resource_rewards: {per_healed_hp: PLAYER_AI_HEAL_REWARD, per_level: PLAYER_AI_LEVEL_REWARD, per_xp_pickup: 5},
+        resource_rewards: {per_healed_hp: PLAYER_AI_HEAL_REWARD, per_level: PLAYER_AI_LEVEL_REWARD, per_xp_pickup: PLAYER_AI_XP_PICKUP_REWARD},
         player_model_id: global.player_model_id,
         player_implementation_version: PLAYER_AI_IMPLEMENTATION_VERSION,
         player_agent_variant: "shared_character_resources",
@@ -78,7 +78,8 @@ function Script_death(){
                 ranged: global.ai_adapt_ranged
             }
         },
-        game_rules: {player_invincibility_frames: invincible_frames_max},
+        game_rules: {player_invincibility_frames: invincible_frames_max, enemy_spawn_rules: ENEMY_SPAWN_RULES_VERSION,
+            enemy_scaling: {seconds_per_level: ENEMY_SCALING_SECONDS, hp_per_level: ENEMY_SCALING_HP, damage_per_level: ENEMY_SCALING_DAMAGE}},
         player_learning: {
             replay_capacity: PLAYER_AI_REPLAY_CAPACITY,
             replay_batch: PLAYER_AI_REPLAY_BATCH,

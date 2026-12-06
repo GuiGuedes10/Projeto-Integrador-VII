@@ -1,8 +1,10 @@
 // Altere estas versoes quando mudar a implementacao do respectivo agente.
 #macro PLAYER_AI_IMPLEMENTATION_VERSION "player_v10"
 #macro DIRECTOR_Q_IMPLEMENTATION_VERSION "director_q_v1"
-#macro DIRECTOR_FSM_IMPLEMENTATION_VERSION "director_fsm_v1"
-#macro DIRECTOR_UTILITY_IMPLEMENTATION_VERSION "director_utility_v1"
+#macro DIRECTOR_FSM_IMPLEMENTATION_VERSION "director_fsm_v2"
+#macro DIRECTOR_UTILITY_IMPLEMENTATION_VERSION "director_utility_v2"
+// Regras de spawn compartilhadas pelos tres diretores (v2: velocidade e dano por acao; v3: vida e dano crescem com o tempo).
+#macro ENEMY_SPAWN_RULES_VERSION "spawn_v3"
 
 // Nao usa random: criar um ID nao altera a sequencia aleatoria do experimento.
 function Script_model_identity(_kind) {

@@ -11,7 +11,8 @@ const actions = Object.fromEntries(resetSource.match(/enum player_ai_action\s*\{
     .split(',').map(s => s.trim()).filter(Boolean).map((name, i) => [name, i]));
 const identitySource = read('scripts/Script_model_identity/Script_model_identity.gml');
 const identityConstants = Object.fromEntries([...identitySource.matchAll(/#macro (\w+) "([^"]+)"/g)].map(([, name, value]) => [name, value]));
-const constants = Object.fromEntries([...resetSource.matchAll(/#macro (\w+) (\d+(?:\.\d+)?)/g)]
+const spawnMacros = read('scripts/Script_execute_spawning/Script_execute_spawning.gml');
+const constants = Object.fromEntries([...(resetSource + spawnMacros).matchAll(/#macro (\w+) (\d+(?:\.\d+)?)/g)]
     .map(([, name, value]) => [name, Number(value)]));
 
 function translate(source) {
@@ -216,15 +217,15 @@ test('XP e recompensado por coleta, sem repetir nem perder recompensa no level u
     const pickup = {other: f.player, xp_valor: 20};
     load(f.env, pickup, `function collect() {${read('objects/Object_Xp/Collision_Object_player.gml')}}`, ['collect']);
     f.env.collect(); f.player.xp = 0; f.env.tick();
-    near(f.global.ai_accumulated_reward, 5 + S/60);
-    f.env.tick(); near(f.global.ai_accumulated_reward, 5 + 2*S/60);
+    near(f.global.ai_accumulated_reward, constants.PLAYER_AI_XP_PICKUP_REWARD + S/60);
+    f.env.tick(); near(f.global.ai_accumulated_reward, constants.PLAYER_AI_XP_PICKUP_REWARD + 2*S/60);
     assert.equal(f.player.total_xp_collected, 20);
 });
 
 test('dano recebido usa contador real e recompensa nao e duplicada', () => {
     const f = fixture(); f.env.tick();
     f.player.total_damage_taken += 50; f.player.life -= 50; f.env.tick();
-    near(f.global.ai_accumulated_reward, -30 + S/60);
+    near(f.global.ai_accumulated_reward, -50 * constants.PLAYER_AI_DAMAGE_TAKEN_PENALTY + S/60);
 });
 
 test('pausa congela treinamento e recompensa e limpa comandos', () => {
@@ -296,7 +297,7 @@ test('bootstrap ignora dash indisponivel e permite retornos negativos', () => {
     f.prefer(actions.dash_away); f.player.dash_cooldown = 10;
     f.player.total_damage_taken = 50; f.global.ai_timer = 0;
     f.env.tick();
-    near(f.training[0].target[actions.approach], (-30 + S/60) * constants.PLAYER_AI_REWARD_SCALE);
+    near(f.training[0].target[actions.approach], (-50 * constants.PLAYER_AI_DAMAGE_TAKEN_PENALTY + S/60) * constants.PLAYER_AI_REWARD_SCALE);
 });
 
 test('modelo antigo do player nao impede restaurar Q-Table compativel do diretor', () => {
@@ -650,6 +651,100 @@ test('invencibilidade: um acerto bloqueia dano por 15 frames, inclusive de outro
     assert.equal(f.player.life, 400);
     const draw = read('objects/Object_player/Draw_0.gml');
     assert(/invincible_timer > 0[\s\S]*gpu_set_fog\(true, c_white/.test(draw));
+});
+
+function directorFixture() {
+    const f = fixture();
+    const fsmSource = read('scripts/Script_choose_action_fsm/Script_choose_action_fsm.gml');
+    const fsmConstants = Object.fromEntries([...fsmSource.matchAll(/#macro (\w+) (\d+(?:\.\d+)?)/g)].map(([, n, v]) => [n, Number(v)]));
+    Object.assign(f.env, fsmConstants, {power: Math.pow, choose: (...xs) => xs[0]});
+    f.global.max_enemies = 10;
+    f.global.director_telemetry = {fsm_state_counts: {}, fsm_transitions: {}};
+    // O Create do diretor chama Script_fsm_reset; as variaveis ja existem na instancia.
+    const director = {fsm_state: 'BUILD_UP', fsm_state_time: 0}; director.id = director;
+    load(f.env, director, read('scripts/Script_get_game_state/Script_get_game_state.gml'), ['Script_get_game_state', 'Script_director_metrics']);
+    load(f.env, director, fsmSource, ['Script_choose_action_fsm', 'Script_fsm_reset', 'Script_fsm_record_state', 'Script_fsm_record_transition']);
+    load(f.env, director, read('scripts/Script_choose_action_utility/Script_choose_action_utility.gml'), ['Script_choose_action_utility', 'Script_utility_scores']);
+    const setEnemies = n => { f.world.enemies = Array.from({length: n}, (_, i) => { const e = {x: 1000 + i, y: 0, life: 100}; e.id = e; return e; }); };
+    return {...f, director, setEnemies};
+}
+
+test('FSM percorre BUILD_UP -> PEAK -> RELAX -> BUILD_UP com memoria entre decisoes', () => {
+    const f = directorFixture(), d = f.director;
+    const step = () => f.env.Script_choose_action_fsm('');
+    f.setEnemies(2);
+    // Rampa de pressao: tanque, equilibrado, enxame rapido, alto dano.
+    assert.deepEqual([step(), step(), step(), step()], [2, 4, 1, 3]);
+    assert.equal(d.fsm_state, 'BUILD_UP');
+    assert.equal(step(), 5); assert.equal(d.fsm_state, 'PEAK');
+    step(); assert.equal(d.fsm_state, 'PEAK');
+    f.setEnemies(8);
+    assert.equal(step(), 0); assert.equal(d.fsm_state, 'RELAX');
+    step(); step(); assert.equal(d.fsm_state, 'RELAX');
+    f.setEnemies(1); step(); assert.equal(d.fsm_state, 'BUILD_UP');
+    assert.equal(f.global.director_telemetry.fsm_transitions['BUILD_UP->PEAK'], 1);
+    assert.equal(f.global.director_telemetry.fsm_transitions['RELAX->BUILD_UP'], 1);
+});
+
+test('FSM: sala cheia antecipa o pico e sala vazia encerra o alivio', () => {
+    const f = directorFixture(), d = f.director;
+    f.setEnemies(9); f.env.Script_choose_action_fsm(''); assert.equal(d.fsm_state, 'PEAK');
+    f.env.Script_choose_action_fsm(''); f.env.Script_choose_action_fsm(''); assert.equal(d.fsm_state, 'RELAX');
+    f.setEnemies(0); assert.notEqual(f.env.Script_choose_action_fsm(''), 0); assert.equal(d.fsm_state, 'BUILD_UP');
+});
+
+test('FSM: vida baixa entra em RECOVERY sem travar a partida e sai ao se curar', () => {
+    const f = directorFixture(), d = f.director;
+    f.player.life = 100; f.setEnemies(3);
+    assert.equal(f.env.Script_choose_action_fsm(''), 0); assert.equal(d.fsm_state, 'RECOVERY');
+    f.setEnemies(0);
+    assert.equal(f.env.Script_choose_action_fsm(''), 4, 'sala vazia com vida baixa gera onda leve');
+    f.player.life = 300; f.setEnemies(0);
+    assert.notEqual(f.env.Script_choose_action_fsm(''), 0); assert.equal(d.fsm_state, 'BUILD_UP');
+});
+
+test('UTILITY alcanca as seis acoes, nunca trava com sala vazia e alivia com vida baixa ou sala cheia', () => {
+    const f = directorFixture(), seen = new Set();
+    for (let h = 0.05; h <= 1.0001; h += 0.05) for (let n = 0; n <= 10; n++) {
+        f.player.life = 500 * h; f.setEnemies(n);
+        const a = f.env.Script_choose_action_utility('');
+        seen.add(a);
+        if (n === 0) assert.notEqual(a, 0, `sala vazia (hp ${h.toFixed(2)}) nao pode escolher NO_SPAWN`);
+    }
+    assert.deepEqual([...seen].sort(), [0, 1, 2, 3, 4, 5]);
+    f.player.life = 500; f.setEnemies(10); assert.equal(f.env.Script_choose_action_utility(''), 0);
+    f.player.life = 50; f.setEnemies(3); assert.equal(f.env.Script_choose_action_utility(''), 0);
+    f.player.life = 500; f.setEnemies(0); assert.equal(f.env.Script_choose_action_utility(''), 5);
+});
+
+test('spawn aplica vida, velocidade e dano de cada acao nas variaveis que o inimigo usa', () => {
+    const f = directorFixture(), created = [];
+    Object.assign(f.env, {
+        instance_number: () => 0, view_camera: [0], camera_get_view_x: () => 0, camera_get_view_y: () => 0,
+        camera_get_view_width: () => 640, camera_get_view_height: () => 360,
+        irandom_range: lo => lo, random_range: lo => lo, random: () => 0, choose: (...xs) => xs[0],
+        Object_player: {x: 1000, y: 1000}, room_width: 4000, room_height: 4000,
+        instance_create_layer: () => { const e = {life_max: 100, life: 100, previous_life: 100, enemy_speed: 3, strength: 50}; created.push(e); return e; }
+    });
+    f.global.max_enemies = 100;
+    // repeat (n) do GML vira um for equivalente no JavaScript.
+    const spawnSource = read('scripts/Script_execute_spawning/Script_execute_spawning.gml')
+        .replace(/repeat \((\w+)\) \{/, 'for (let __r = 0; __r < $1; __r++) {');
+    load(f.env, {}, spawnSource, ['Script_execute_spawning', 'Script_enemy_scaling']);
+    f.env.round = Math.round; f.env.Object_game = {survival_time: 29.9};
+    const expected = {1: [50, 2.0, 10], 2: [150, 0.8, 25], 3: [40, 3.0, 60], 4: [80, 1.2, 15], 5: [60, 1.6, 10]};
+    for (const [action, [hp, spd, dmg]] of Object.entries(expected)) {
+        created.length = 0; f.env.Script_execute_spawning(Number(action));
+        assert(created.length > 0);
+        for (const e of created) {
+            assert.deepEqual([e.life_max, e.life, e.previous_life, e.enemy_speed, e.strength], [hp, hp, hp, spd, dmg], `acao ${action}`);
+        }
+    }
+    // Aos 60 s (nivel 2): vida +40% e dano +30%; a velocidade nao muda.
+    f.env.Object_game.survival_time = 60;
+    created.length = 0; f.env.Script_execute_spawning(1);
+    assert.deepEqual([created[0].life, created[0].life_max, created[0].strength, created[0].enemy_speed], [70, 70, 13, 2]);
+    created.length = 0; f.env.Script_execute_spawning(0); assert.equal(created.length, 0);
 });
 
 console.log(`${passed} testes de regressao passaram.`);

@@ -6,9 +6,9 @@ if (global.ia_director == "Q_TABLE") {
     if (!variable_global_exists("ai_q_table")) global.ai_q_table = {};
     if (!variable_global_exists("director_model_id")) global.director_model_id = Script_model_identity("director-q");
 } else if (global.ia_director == "FSM") {
-    global.director_model_id = "director_fsm_v1";
+    global.director_model_id = DIRECTOR_FSM_IMPLEMENTATION_VERSION;
 } else if (global.ia_director == "UTILITY") {
-    global.director_model_id = "director_utility_v1";
+    global.director_model_id = DIRECTOR_UTILITY_IMPLEMENTATION_VERSION;
 }
 
 ia = global.ia_director;
@@ -47,5 +47,11 @@ global.director_telemetry = {
     state_action_counts: {},
     reward_by_state_action: {}
 };
+if (ia == "FSM") {
+    // Estado inicial da maquina a cada partida; contagens vao para a telemetria.
+    Script_fsm_reset();
+    global.director_telemetry.fsm_state_counts = {};
+    global.director_telemetry.fsm_transitions = {};
+}
 
 alarm[0] = 60 * 3;

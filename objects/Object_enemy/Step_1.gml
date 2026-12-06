@@ -33,4 +33,12 @@ if (flash_timer > 0) {
     flash_timer--;
 }
 
+if (instance_exists(Object_player)) {
+    var _dir_x = Object_player.x - x;
+
+    if (_dir_x != 0) {
+        image_xscale = sign(_dir_x);
+    }
+}
+
 Script_enemy_colision()

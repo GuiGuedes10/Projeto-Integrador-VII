@@ -30,9 +30,9 @@ function Script_player_ai_update(_terminal = false) {
 
     // Contadores cumulativos independem do alvo atual e do XP gasto ao subir de nivel.
     _frame_reward += (_player.total_damage_dealt - last_damage_dealt) * PLAYER_AI_DAMAGE_REWARD;
-    _frame_reward -= (_player.total_damage_taken - last_damage_taken) * 0.6;
+    _frame_reward -= (_player.total_damage_taken - last_damage_taken) * PLAYER_AI_DAMAGE_TAKEN_PENALTY;
     _frame_reward += (_player.total_kills - last_kills) * PLAYER_AI_KILL_REWARD;
-    _frame_reward += (_player.total_xp_pickups - last_xp_pickups) * 5.0;
+    _frame_reward += (_player.total_xp_pickups - last_xp_pickups) * PLAYER_AI_XP_PICKUP_REWARD;
     _frame_reward += (_player.total_healing_received - last_healing_received) * PLAYER_AI_HEAL_REWARD;
     _frame_reward += (_player.total_levels_gained - last_levels_gained) * PLAYER_AI_LEVEL_REWARD;
     last_healing_received = _player.total_healing_received;

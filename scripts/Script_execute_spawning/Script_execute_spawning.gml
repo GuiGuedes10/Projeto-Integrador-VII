@@ -1,5 +1,16 @@
+// Dificuldade progressiva: a cada 30 s vivo (mesmo ritmo do limite de inimigos) os novos
+// inimigos nascem com mais vida e dano. Sem teto, para que toda partida tenha fim.
+#macro ENEMY_SCALING_SECONDS 30
+#macro ENEMY_SCALING_HP 0.20
+#macro ENEMY_SCALING_DAMAGE 0.15
+
+function Script_enemy_scaling(_seconds_alive) {
+	var _level = floor(max(0, _seconds_alive) / ENEMY_SCALING_SECONDS);
+	return {level: _level, hp: 1 + ENEMY_SCALING_HP * _level, damage: 1 + ENEMY_SCALING_DAMAGE * _level};
+}
+
 function Script_execute_spawning(action_chosen){
-	var _action_chosen = argument[0];
+	var _action_chosen = action_chosen;
 	var _enemy_count = instance_number(Object_enemy);
 
 	var _spawn_amount = 0;
@@ -49,6 +60,10 @@ function Script_execute_spawning(action_chosen){
 	        break;
 	}
 
+	var _scaling = Script_enemy_scaling(Object_game.survival_time);
+	_enemy_hp = round(_enemy_hp * _scaling.hp);
+	_enemy_dmg = round(_enemy_dmg * _scaling.damage);
+
 	if (_enemy_count + _spawn_amount > global.max_enemies) {
 	    _spawn_amount = max(0, global.max_enemies - _enemy_count);
 	}
@@ -96,9 +111,11 @@ function Script_execute_spawning(action_chosen){
 	    _spawn_y = clamp(_spawn_y, 64, room_height - 64);
     
 	    var _inst = instance_create_layer(_spawn_x, _spawn_y, "Instances", Object_enemy);
+	    // Atributos lidos pelo inimigo: enemy_speed (Script_enemy_walk) e strength (colisao com o jogador).
 	    _inst.life_max = _enemy_hp;
 	    _inst.life = _enemy_hp;
-	    _inst.move_speed = _enemy_spd;
-	    _inst.damage = _enemy_dmg;
+	    _inst.previous_life = _enemy_hp; // evita o flash de dano ao nascer
+	    _inst.enemy_speed = _enemy_spd;
+	    _inst.strength = _enemy_dmg;
 	}
 }
