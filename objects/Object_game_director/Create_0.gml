@@ -1,5 +1,5 @@
-global.ia_director = "Q_TABLE";
-//global.ia_director = "FSM";
+//global.ia_director = "Q_TABLE";
+global.ia_director = "FSM";
 //global.ia_director = "UTILITY";
 
 if (global.ia_director == "Q_TABLE") {

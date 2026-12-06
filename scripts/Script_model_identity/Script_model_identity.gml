@@ -1,5 +1,5 @@
 // Altere estas versoes quando mudar a implementacao do respectivo agente.
-#macro PLAYER_AI_IMPLEMENTATION_VERSION "player_v7"
+#macro PLAYER_AI_IMPLEMENTATION_VERSION "player_v10"
 #macro DIRECTOR_Q_IMPLEMENTATION_VERSION "director_q_v1"
 #macro DIRECTOR_FSM_IMPLEMENTATION_VERSION "director_fsm_v1"
 #macro DIRECTOR_UTILITY_IMPLEMENTATION_VERSION "director_utility_v1"

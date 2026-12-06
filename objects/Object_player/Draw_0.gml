@@ -1,4 +1,11 @@
-draw_self();
+// Fica branco enquanto estiver invencivel apos um acerto.
+if (invincible_timer > 0 && life > 0) {
+    gpu_set_fog(true, c_white, 0, 0);
+    draw_self();
+    gpu_set_fog(false, c_white, 0, 0);
+} else {
+    draw_self();
+}
 if (dash_cooldown <= 0 || life <= 0) exit;
 
 var _progress = clamp(1 - dash_cooldown / max(1, dash_cooldown_duration), 0, 1);

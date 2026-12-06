@@ -10,6 +10,7 @@ if (!variable_global_exists("ai_brain")) {
 if (!variable_global_exists("player_model_id")) global.player_model_id = Script_model_identity("player");
 if (!variable_global_exists("ai_epsilon")) global.ai_epsilon = PLAYER_AI_EPSILON_START;
 if (!variable_global_exists("player_ai_training")) global.player_ai_training = true;
+Script_player_ai_adapt_init();
 Script_player_ai_reset();
 
 if (!variable_global_exists("ai_training_decisions")) global.ai_training_decisions = 0;

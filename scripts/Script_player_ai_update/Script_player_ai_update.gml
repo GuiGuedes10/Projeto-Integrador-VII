@@ -18,8 +18,8 @@ function Script_player_ai_update(_terminal = false) {
 
     // Penalidade suave quando qualquer entrada de proximidade da borda excede o limite.
     if (!_is_dead) {
-        var _edge_proximity = max(max(_observation.inputs[16], _observation.inputs[17]),
-                                  max(_observation.inputs[18], _observation.inputs[19]));
+        var _edge_proximity = max(max(_observation.inputs[17], _observation.inputs[18]),
+                                  max(_observation.inputs[19], _observation.inputs[20]));
         var _edge_penalty_factor = clamp(
             (_edge_proximity - PLAYER_AI_EDGE_PENALTY_START) / (1 - PLAYER_AI_EDGE_PENALTY_START),
             0,
@@ -57,14 +57,22 @@ function Script_player_ai_update(_terminal = false) {
 
         global.ai_timer = PLAYER_AI_DECISION_INTERVAL;
         // Uma decisao sem inimigos so permite esperar; nao gasta a janela de exploracao.
-        if (global.player_ai_training && array_length(_observation.actions) > 1) {
-            global.ai_training_decisions++;
-            if (_player.object_index == Object_player_ranged) {
-                global.ai_ranged_training_decisions++;
-            } else {
-                global.ai_melee_training_decisions++;
+        if (global.player_ai_training) {
+            var _is_ranged = (_player.object_index == Object_player_ranged);
+            var _adapt = Script_player_ai_adapt_state(_is_ranged);
+            if (array_length(_observation.actions) > 1) {
+                global.ai_training_decisions++;
+                if (_is_ranged) {
+                    global.ai_ranged_training_decisions++;
+                } else {
+                    global.ai_melee_training_decisions++;
+                }
+                _adapt.boost = max(0, _adapt.boost - PLAYER_AI_ADAPT_BOOST_DECAY);
             }
-            global.ai_epsilon = max(PLAYER_AI_EPSILON_MIN, global.ai_epsilon - PLAYER_AI_EPSILON_DECAY);
+            // Cada personagem tem sua propria fase de exploracao, reforcada quando o desempenho cai.
+            var _character_decisions = _is_ranged
+                ? global.ai_ranged_training_decisions : global.ai_melee_training_decisions;
+            global.ai_epsilon = Script_player_ai_adapt_epsilon(_is_ranged, _character_decisions);
         }
         var _actions = _observation.actions;
         var _best_action = _actions[0];

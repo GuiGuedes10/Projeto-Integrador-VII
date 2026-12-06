@@ -4,9 +4,9 @@ function Script_player_ai_model_valid(_model) {
     for (var i = 0; i < array_length(_fields); i++) {
         if (!struct_exists(_model, _fields[i])) return false;
     }
-    var _is_previous_model = (_model.model_version == 5 && _model.input_size == 16);
+    // Modelos anteriores ao v7 tem pesos saturados e outra codificacao de direcao: nao sao migrados.
     var _is_current_model = (_model.model_version == PLAYER_AI_MODEL_VERSION && _model.input_size == PLAYER_AI_INPUT_SIZE);
-    if ((!_is_previous_model && !_is_current_model) || _model.action_version != PLAYER_AI_ACTION_VERSION) return false;
+    if (!_is_current_model || _model.action_version != PLAYER_AI_ACTION_VERSION) return false;
     if (_model.hidden_size != PLAYER_AI_HIDDEN_SIZE || _model.output_size != player_ai_action.count) return false;
     if (_model.perception_radius != PLAYER_AI_PERCEPTION_RADIUS || _model.enemy_count_limit != PLAYER_AI_ENEMY_COUNT_LIMIT) return false;
     var _weights = [_model.weights_ih, _model.weights_ho];
@@ -57,30 +57,21 @@ function Script_load_ai_telemetry(_filename) {
             show_debug_message("Modelo do player incompativel; cerebro atual preservado: " + string(_filename));
         } else {
             var _brain = new NeuralNetwork(PLAYER_AI_INPUT_SIZE, _model.hidden_size, _model.output_size);
-            if (_model.model_version == 5) {
-                // Mantem o aprendizado antigo e inicializa as novas entradas sem influencia inicial.
-                for (var _h = 0; _h < _model.hidden_size; _h++) {
-                    for (var _i = 0; _i < _model.input_size; _i++) {
-                        _brain.weights_ih[_h][_i] = _model.weights_ih[_h][_i];
-                    }
-                    for (var _i = _model.input_size; _i < PLAYER_AI_INPUT_SIZE; _i++) {
-                        _brain.weights_ih[_h][_i] = 0;
-                    }
-                }
-            } else {
-                _brain.weights_ih = _model.weights_ih;
-            }
+            _brain.weights_ih = _model.weights_ih;
             _brain.weights_ho = _model.weights_ho;
             _brain.bias_h = _model.bias_h;
             _brain.bias_o = _model.bias_o;
             global.ai_brain = _brain;
-            global.player_model_id = (_model.model_version == 5)
-                ? Script_model_identity("player-v6-migrated")
-                : Script_model_identity_from_save(_data, "player_model_id", "player", _filename);
-            global.ai_epsilon = (struct_exists(_model, "ai_epsilon") && is_real(_model.ai_epsilon)) ? clamp(_model.ai_epsilon, 0.05, 1) : 0.05;
+            global.player_model_id = Script_model_identity_from_save(_data, "player_model_id", "player", _filename);
+            global.ai_epsilon = (struct_exists(_model, "ai_epsilon") && is_real(_model.ai_epsilon)) ? clamp(_model.ai_epsilon, PLAYER_AI_EPSILON_MIN, 1) : PLAYER_AI_EPSILON_MIN;
             global.ai_training_decisions = (struct_exists(_model, "training_decisions") && is_real(_model.training_decisions) && _model.training_decisions >= 0) ? floor(_model.training_decisions) : 0;
             global.ai_melee_training_decisions = (struct_exists(_model, "melee_training_decisions") && is_real(_model.melee_training_decisions) && _model.melee_training_decisions >= 0) ? floor(_model.melee_training_decisions) : 0;
             global.ai_ranged_training_decisions = (struct_exists(_model, "ranged_training_decisions") && is_real(_model.ranged_training_decisions) && _model.ranged_training_decisions >= 0) ? floor(_model.ranged_training_decisions) : 0;
+            var _adaptive = (struct_exists(_model, "adaptive_exploration") && is_struct(_model.adaptive_exploration)) ? _model.adaptive_exploration : {};
+            global.ai_adapt_melee = Script_player_ai_adapt_from_save(_adaptive, "melee");
+            global.ai_adapt_ranged = Script_player_ai_adapt_from_save(_adaptive, "ranged");
+            // Experiencias e rede alvo pertenciam ao cerebro anterior.
+            Script_player_ai_learning_clear();
             if (instance_exists(Object_player_ai)) {
                 with (Object_player_ai) Script_player_ai_reset();
             }
@@ -93,4 +84,27 @@ function Script_load_ai_telemetry(_filename) {
         _loaded = true;
     }
     return _loaded;
+}
+
+
+// Restaura o estado adaptativo salvo; campos ausentes ou invalidos recomecam do zero.
+function Script_player_ai_adapt_from_save(_adaptive, _key) {
+    var _state = Script_player_ai_adapt_new();
+    if (!struct_exists(_adaptive, _key)) return _state;
+    var _saved = variable_struct_get(_adaptive, _key);
+    if (!is_struct(_saved)) return _state;
+    var _fields = ["recent_average", "best_average", "boost", "cooldown", "boosts"];
+    for (var i = 0; i < array_length(_fields); i++) {
+        if (struct_exists(_saved, _fields[i]) && is_real(variable_struct_get(_saved, _fields[i]))) {
+            variable_struct_set(_state, _fields[i], max(0, variable_struct_get(_saved, _fields[i])));
+        }
+    }
+    _state.boost = min(_state.boost, 1);
+    if (struct_exists(_saved, "recent_survival") && is_array(_saved.recent_survival)) {
+        for (var i = 0; i < array_length(_saved.recent_survival); i++) {
+            if (is_real(_saved.recent_survival[i])) array_push(_state.recent_survival, _saved.recent_survival[i]);
+        }
+        while (array_length(_state.recent_survival) > PLAYER_AI_ADAPT_WINDOW) array_delete(_state.recent_survival, 0, 1);
+    }
+    return _state;
 }

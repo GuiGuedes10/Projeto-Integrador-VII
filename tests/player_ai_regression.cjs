@@ -44,7 +44,7 @@ function fixture() {
     const player = {x: 0, y: 0, life: 500, max_life: 500, dash_cooldown: 0,
         dash_started: false, total_damage_dealt: 0, total_damage_taken: 0,
         total_kills: 0, total_healing_received: 0, total_potions_collected: 0, total_levels_gained: 0, total_xp_pickups: 0, total_xp_collected: 0, xp: 0,
-        death_processed: false, object_index: 'melee', ai_mode_at_start: 'TREINAMENTO', ai_mode_changed: false};
+        death_processed: false, invincible_frames_max: 15, invincible_timer: 0, object_index: 'melee', ai_mode_at_start: 'TREINAMENTO', ai_mode_changed: false};
     const enemy = {x: 100, y: 0, life: 100};
     enemy.id = enemy;
     const world = {player, enemies: [enemy], potions: [], xp: []};
@@ -79,7 +79,8 @@ function fixture() {
     }
     const global = {game_paused: false, bot_mode: 'LIGADO', ai_epsilon: 0.5,
         ia_director: 'FSM', ai_brain: new NeuralNetwork(constants.PLAYER_AI_INPUT_SIZE, constants.PLAYER_AI_HIDDEN_SIZE, actions.count)};
-    const env = {...constants, ...identityConstants, player_ai_action: actions, world, global, NeuralNetwork, id: context,
+    // O jogador fica na origem (canto do mapa); a penalidade de borda tem teste proprio.
+    const env = {...constants, PLAYER_AI_EDGE_PENALTY_PER_SECOND: 0, ...identityConstants, player_ai_action: actions, world, global, NeuralNetwork, id: context,
         game_get_speed: () => 60, gamespeed_fps: 0, noone: -4, infinity: Infinity, Object_player: 'player', Object_enemy: 'enemy',
         Object_life_potion: 'potion', Object_Xp: 'xp', Object_player_ai: 'ai', Object_player_meele: 'melee', Object_player_ranged: 'ranged', Object_death_menu: 'death_menu',
         Object_game: {survival_time: 10}, Object_input: {input_toggle_bot: false, input_toggle_ai_training: false}, current_time: 123,
@@ -103,7 +104,8 @@ function fixture() {
             return randomIndex;
         },
         date_current_datetime: () => 1234, date_datetime_string: () => '2026-11-15 12:00:00',
-        get_timer: () => 100000, variable_struct_get: (obj, key) => obj[key],
+        get_timer: () => 100000, variable_struct_get: (obj, key) => obj[key], variable_struct_set: (obj, key, value) => { obj[key] = value; },
+        array_delete: (a, index, count) => { a.splice(index, count); },
         string_char_at: (s, index) => s.charAt(index-1), string_pos: (part, s) => s.indexOf(part)+1,
         is_string: value => typeof value === 'string', string_length: value => value.length,
         string: String, show_debug_message: () => {}, json_parse: JSON.parse,
@@ -114,16 +116,21 @@ function fixture() {
         file_text_readln: () => {}, file_text_close: () => {},
         file_text_open_write: name => ({name}),
         file_text_write_string: (handle, text) => { files.set(handle.name, text); saved.push(JSON.parse(text)); },
+        room_width: 2000, room_height: 2000,
         room_restart: () => {}, instance_create_layer: () => {}, instance_destroy: () => {}
     };
     load(env, {}, identitySource, ['Script_model_identity', 'Script_model_identity_from_save', 'Script_telemetry_filename']);
+    const extraExports = {learn: ['Script_player_ai_learning_init', 'Script_player_ai_learning_clear',
+        'Script_player_ai_replay_push', 'Script_player_ai_train_transition', 'Script_player_ai_copy_brain',
+        'Script_player_ai_adapt_new', 'Script_player_ai_adapt_init', 'Script_player_ai_adapt_state',
+        'Script_player_ai_adapt_record_match', 'Script_player_ai_adapt_epsilon']};
     for (const name of ['reset', 'observe', 'learn', 'update']) {
         const fn = `Script_player_ai_${name}`;
-        load(env, context, read(`scripts/${fn}/${fn}.gml`), [fn]);
+        load(env, context, read(`scripts/${fn}/${fn}.gml`), [fn, ...(extraExports[name] ?? [])]);
     }
     load(env, {}, read('scripts/Script_enemy_take_damage/Script_enemy_take_damage.gml'), ['Script_enemy_take_damage']);
     load(env, {}, read('scripts/Script_load_ai_telemetry/Script_load_ai_telemetry.gml'),
-        ['Script_load_ai_telemetry', 'Script_player_ai_model_valid']);
+        ['Script_load_ai_telemetry', 'Script_player_ai_model_valid', 'Script_player_ai_adapt_from_save']);
     load(env, player, read('scripts/Script_death/Script_death.gml'), ['Script_death']);
     load(env, context, `function tick() {${read('objects/Object_player_ai/Step_1.gml')}}`, ['tick']);
     load(env, context, `function toggle() {${read('objects/Object_player_ai/Step_2.gml')}}`, ['toggle']);
@@ -137,6 +144,7 @@ function fixture() {
 
 let passed = 0;
 function test(name, run) { run(); passed++; console.log(`OK ${name}`); }
+const S = constants.PLAYER_AI_SURVIVAL_REWARD_PER_SECOND;
 const near = (actual, expected) => assert(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
 
 test('Create inicializa estado antes do primeiro Step, inclusive apos recriar a IA', () => {
@@ -171,12 +179,12 @@ test('todas as oito acoes sao exploraveis e executaveis', () => {
 
 test('dash usa cooldown do jogador e preserva direcao de fuga', () => {
     const f = fixture(); f.context.dash_cooldown = 99;
-    assert.equal(f.env.Script_player_ai_observe(f.player).inputs[3], 1);
+    assert.equal(f.env.Script_player_ai_observe(f.player).inputs[4], 1);
     f.prefer(actions.dash_away); f.env.tick();
     near(f.context.input_aim_direction, 0); near(f.context.input_dash_direction, 180);
     f.player.dash_cooldown = 10;
     const observation = f.env.Script_player_ai_observe(f.player);
-    assert.equal(observation.inputs[3], 0);
+    assert.equal(observation.inputs[4], 0);
     assert(!observation.actions.includes(actions.dash_away));
     assert(!observation.actions.includes(actions.dash_toward));
     f.global.ai_timer = 0; f.env.tick();
@@ -187,7 +195,7 @@ test('trocar de alvo nao gera recompensa e inimigos mortos sao ignorados', () =>
     const f = fixture(); f.env.tick();
     const other = {x: 50, y: 0, life: 10}; other.id = other;
     f.world.enemies.push(other); f.env.tick();
-    near(f.global.ai_accumulated_reward, 20/60);
+    near(f.global.ai_accumulated_reward, S/60);
     other.life = 0;
     assert.equal(f.env.Script_player_ai_observe(f.player).enemy, f.enemy);
 });
@@ -199,8 +207,8 @@ test('dano real, overkill e eliminacao sao contabilizados uma unica vez', () => 
     near(f.env.Script_enemy_take_damage(f.enemy, 500), 0);
     assert.equal(f.player.total_damage_dealt, 100); assert.equal(f.player.total_kills, 1);
     f.world.enemies = []; f.env.tick();
-    near(f.global.ai_accumulated_reward, 7 + 20/60);
-    f.env.tick(); near(f.global.ai_accumulated_reward, 7 + 40/60);
+    near(f.global.ai_accumulated_reward, 7 + S/60);
+    f.env.tick(); near(f.global.ai_accumulated_reward, 7 + 2*S/60);
 });
 
 test('XP e recompensado por coleta, sem repetir nem perder recompensa no level up', () => {
@@ -208,15 +216,15 @@ test('XP e recompensado por coleta, sem repetir nem perder recompensa no level u
     const pickup = {other: f.player, xp_valor: 20};
     load(f.env, pickup, `function collect() {${read('objects/Object_Xp/Collision_Object_player.gml')}}`, ['collect']);
     f.env.collect(); f.player.xp = 0; f.env.tick();
-    near(f.global.ai_accumulated_reward, 5 + 20/60);
-    f.env.tick(); near(f.global.ai_accumulated_reward, 5 + 40/60);
+    near(f.global.ai_accumulated_reward, 5 + S/60);
+    f.env.tick(); near(f.global.ai_accumulated_reward, 5 + 2*S/60);
     assert.equal(f.player.total_xp_collected, 20);
 });
 
 test('dano recebido usa contador real e recompensa nao e duplicada', () => {
     const f = fixture(); f.env.tick();
     f.player.total_damage_taken += 50; f.player.life -= 50; f.env.tick();
-    near(f.global.ai_accumulated_reward, -30 + 20/60);
+    near(f.global.ai_accumulated_reward, -30 + S/60);
 });
 
 test('pausa congela treinamento e recompensa e limpa comandos', () => {
@@ -230,9 +238,11 @@ test('pausa congela treinamento e recompensa e limpa comandos', () => {
 
 test('morte sem inimigos treina uma vez, sem bootstrap, antes de salvar', () => {
     const f = fixture(); f.env.tick(); f.world.enemies = []; f.player.life = 0;
-    f.env.Script_death();
+    f.prefer(actions.idle); f.env.Script_death();
     assert.equal(f.training.length, 1);
-    near(f.training[0].target[actions.approach], -300);
+    // -300 escalado vira -3, dentro do limite do erro TD a partir de Q atual 0.
+    near(f.training[0].target[actions.approach], -300 * constants.PLAYER_AI_REWARD_SCALE);
+    near(f.training[0].rate, constants.PLAYER_AI_LEARNING_RATE);
     assert.equal(f.saved.length, 1); assert.equal(f.saved[0].player_brain.bias_o[0], 1);
     f.env.Script_death(); f.env.tick();
     assert.equal(f.training.length, 1); assert.equal(f.saved.length, 1);
@@ -286,7 +296,7 @@ test('bootstrap ignora dash indisponivel e permite retornos negativos', () => {
     f.prefer(actions.dash_away); f.player.dash_cooldown = 10;
     f.player.total_damage_taken = 50; f.global.ai_timer = 0;
     f.env.tick();
-    near(f.training[0].target[actions.approach], -30 + 20/60);
+    near(f.training[0].target[actions.approach], (-30 + S/60) * constants.PLAYER_AI_REWARD_SCALE);
 });
 
 test('modelo antigo do player nao impede restaurar Q-Table compativel do diretor', () => {
@@ -373,16 +383,36 @@ test('IDs nao usam RNG e arquivos antigos recebem identificacao explicita de ori
     assert.equal(f.env.Script_model_identity_from_save({player_model_id: ''}, 'player_model_id', 'player', 'old.json'), 'legacy-player-old.json');
 });
 
-test('percepcao retorna dezesseis entradas e distingue os quatro setores', () => {
+test('erro TD e limitado mesmo quando Q atual esta longe do alvo', () => {
+    const f = fixture(); f.env.tick(); f.world.enemies = []; f.player.life = 0;
+    f.env.Script_death();
+    // Q atual 10 (acao preferida) e alvo -3: o passo fica limitado ao clip.
+    near(f.training[0].target[actions.approach], 10 - constants.PLAYER_AI_TD_ERROR_CLIP);
+});
+
+test('direcao do inimigo usa cosseno/seno e e continua entre 359 e 1 grau', () => {
+    const f = fixture();
+    const at = deg => { f.enemy.x = 100 * Math.cos(deg*Math.PI/180); f.enemy.y = -100 * Math.sin(deg*Math.PI/180);
+        return f.env.Script_player_ai_observe(f.player).inputs; };
+    let inputs = at(0); near(inputs[2], 1); near(inputs[3], 0);
+    inputs = at(90); near(inputs[2], 0); near(inputs[3], -1);
+    const a = at(359), b = at(1);
+    assert(Math.hypot(a[2]-b[2], a[3]-b[3]) < 0.05);
+    f.world.enemies = [];
+    inputs = f.env.Script_player_ai_observe(f.player).inputs;
+    assert.equal(inputs[2], 0); assert.equal(inputs[3], 0);
+});
+
+test('percepcao retorna vinte e uma entradas e distingue os quatro setores', () => {
     const f = fixture();
     const enemy = (x, y, life = 100) => { const e = {x, y, life}; e.id = e; return e; };
     const radius = constants.PLAYER_AI_PERCEPTION_RADIUS;
     f.world.enemies = [enemy(0, -radius/4), enemy(0, radius/2), enemy(-radius/5, 0), enemy(radius*0.75, 0), enemy(radius*0.9, 0)];
     const inputs = f.env.Script_player_ai_observe(f.player).inputs;
-    assert.equal(inputs.length, 16);
-    near(inputs[4], 5/constants.PLAYER_AI_ENEMY_COUNT_LIMIT);
-    [0.75, 0.5, 0.8, 0.25].forEach((value, i) => near(inputs[5+i], value));
-    assert(inputs.every(value => value >= 0 && value <= 1));
+    assert.equal(inputs.length, constants.PLAYER_AI_INPUT_SIZE);
+    near(inputs[5], 5/constants.PLAYER_AI_ENEMY_COUNT_LIMIT);
+    [0.75, 0.5, 0.8, 0.25].forEach((value, i) => near(inputs[6+i], value));
+    assert(inputs.every(value => value >= -1 && value <= 1));
 });
 
 test('percepcao ignora mortos e fora do raio; fronteira conta uma vez e quantidade satura', () => {
@@ -390,28 +420,29 @@ test('percepcao ignora mortos e fora do raio; fronteira conta uma vez e quantida
     const enemy = (x, y, life = 100) => { const e = {x, y, life}; e.id = e; return e; };
     f.world.enemies = [enemy(0, -1, 0), enemy(radius+1, 0), enemy(radius, 0)];
     let inputs = f.env.Script_player_ai_observe(f.player).inputs;
-    near(inputs[4], 1/constants.PLAYER_AI_ENEMY_COUNT_LIMIT);
-    assert.deepEqual(inputs.slice(5, 9), [0, 0, 0, 0]);
+    near(inputs[5], 1/constants.PLAYER_AI_ENEMY_COUNT_LIMIT);
+    assert.deepEqual(inputs.slice(6, 10), [0, 0, 0, 0]);
     f.world.enemies = [enemy(30, -30)];
     inputs = f.env.Script_player_ai_observe(f.player).inputs;
-    near(inputs[4], 1/constants.PLAYER_AI_ENEMY_COUNT_LIMIT);
-    assert.equal(inputs[5], 0); assert(inputs[8] > 0);
+    near(inputs[5], 1/constants.PLAYER_AI_ENEMY_COUNT_LIMIT);
+    assert.equal(inputs[6], 0); assert(inputs[9] > 0);
     f.world.enemies = Array.from({length: constants.PLAYER_AI_ENEMY_COUNT_LIMIT+5}, () => enemy(0, 0));
     inputs = f.env.Script_player_ai_observe(f.player).inputs;
-    assert.equal(inputs[4], 1); assert.equal(inputs[8], 1);
+    assert.equal(inputs[5], 1); assert.equal(inputs[9], 1);
     f.world.enemies = [];
-    assert.deepEqual(f.env.Script_player_ai_observe(f.player).inputs.slice(4, 9), [0, 0, 0, 0, 0]);
+    assert.deepEqual(f.env.Script_player_ai_observe(f.player).inputs.slice(5, 10), [0, 0, 0, 0, 0]);
 });
 
-test('telemetria identifica player_v5 e parametros; carregamento recusa versao e raio antigos', () => {
+test('telemetria identifica a versao atual e parametros; carregamento recusa versao e raio antigos', () => {
     const f = fixture(); f.env.tick(); f.player.life = 0; f.env.Script_death();
     const saved = f.saved[0];
-    assert.equal(saved.player_implementation_version, 'player_v5');
-    assert.equal(saved.player_brain.model_version, 5);
-    assert.equal(saved.player_brain.input_size, 16);
+    assert.equal(saved.player_implementation_version, identityConstants.PLAYER_AI_IMPLEMENTATION_VERSION);
+    assert.equal(saved.player_brain.model_version, constants.PLAYER_AI_MODEL_VERSION);
+    assert.equal(saved.player_brain.input_size, constants.PLAYER_AI_INPUT_SIZE);
+    assert.equal(saved.player_perception.input_order.length, constants.PLAYER_AI_INPUT_SIZE);
     assert.equal(saved.player_agent_variant, 'shared_character_resources');
     assert.equal(saved.player_perception.radius, constants.PLAYER_AI_PERCEPTION_RADIUS);
-    for (const change of [m => {m.model_version = 1; m.input_size = 4;}, m => {m.perception_radius++;}]) {
+    for (const change of [m => {m.model_version = 1; m.input_size = 4;}, m => {m.model_version = 6; m.input_size = 20;}, m => {m.perception_radius++;}]) {
         const old = structuredClone(saved); change(old.player_brain);
         f.files.set('old-schema.json', JSON.stringify(old));
         const brain = f.global.ai_brain;
@@ -420,19 +451,21 @@ test('telemetria identifica player_v5 e parametros; carregamento recusa versao e
     }
 });
 
-test('personagem muda apenas a decima entrada e compartilha pesos e exploracao', () => {
+test('personagem muda apenas a entrada de classe, compartilha pesos e tem exploracao propria', () => {
     const f = fixture(), brain = f.global.ai_brain;
     const melee = f.env.Script_player_ai_observe(f.player).inputs;
     f.env.tick(); assert.equal(f.global.ai_melee_training_decisions, 1);
     f.player.object_index = 'ranged'; f.global.ai_timer = 0;
     const ranged = f.env.Script_player_ai_observe(f.player).inputs;
-    assert.deepEqual(melee.slice(0, 9), ranged.slice(0, 9));
-    assert.equal(melee[9], 0); assert.equal(ranged[9], 1);
+    assert.deepEqual(melee.slice(0, 10), ranged.slice(0, 10));
+    assert.equal(melee[10], 0); assert.equal(ranged[10], 1);
+    f.global.ai_melee_training_decisions = 9000;
     f.env.tick(); assert.equal(f.global.ai_ranged_training_decisions, 1);
+    near(f.global.ai_epsilon, constants.PLAYER_AI_EPSILON_START - constants.PLAYER_AI_EPSILON_DECAY);
     assert.equal(f.global.ai_training_decisions, 2); assert.equal(f.global.ai_brain, brain);
 });
 
-test('epsilon chega ao minimo em 9000 decisoes e o progresso e restaurado do JSON', () => {
+test('epsilon decai ate o minimo e o progresso e restaurado do JSON', () => {
     const f = fixture();
     for (let i = 0; i < 4500; i++) {f.global.ai_timer = 0; f.env.tick();}
     near(f.global.ai_epsilon, 0.275);
@@ -444,7 +477,7 @@ test('epsilon chega ao minimo em 9000 decisoes e o progresso e restaurado do JSO
     assert.equal(f.global.ai_training_decisions, 4500);
     f.global.player_ai_training = true;
     for (let i = 0; i < 4501; i++) {f.global.ai_timer = 0; f.env.tick();}
-    near(f.global.ai_epsilon, 0.05);
+    near(f.global.ai_epsilon, constants.PLAYER_AI_EPSILON_MIN);
     f.player.life = 0; f.env.Script_death();
     f.files.set('schedule.json', JSON.stringify(f.saved[0]));
     f.global.ai_training_decisions = 0;
@@ -452,7 +485,7 @@ test('epsilon chega ao minimo em 9000 decisoes e o progresso e restaurado do JSO
     assert.equal(f.global.ai_training_decisions, 9001);
     assert.equal(f.global.ai_melee_training_decisions, 9001);
     assert.equal(f.global.ai_ranged_training_decisions, 0);
-    near(f.global.ai_epsilon, 0.05);
+    near(f.global.ai_epsilon, constants.PLAYER_AI_EPSILON_MIN);
     assert.equal(f.saved[0].player_exploration.decay_per_combat_decision, 0.00005);
 });
 
@@ -460,7 +493,7 @@ test('salvamento preserva arquivos quando contador e identificador da sessao rep
     const f = fixture(); f.global.ia_director = 'Q_TABLE';
     f.env.tick(); f.player.life = 0; f.env.Script_death();
     const first = f.saved[0], contents = f.files.get(first.telemetry_file);
-    assert(first.telemetry_file.includes('player_v5_MELEE_Q_TABLE'));
+    assert(first.telemetry_file.includes(identityConstants.PLAYER_AI_IMPLEMENTATION_VERSION + '_MELEE_Q_TABLE'));
     assert(/^[a-zA-Z0-9_-]+\.json$/.test(first.telemetry_file));
     f.player.death_processed = false; f.global.match_counter = 1;
     // Reproduz a mesma data, timer e contador de uma nova execucao.
@@ -481,9 +514,9 @@ test('recursos sao percebidos no raio e criam acoes de busca mesmo sem inimigos'
     f.world.potions = [{x: -150, y: 0}]; f.world.xp = [{x: 0, y: 75}];
     f.player.life = 400;
     let o = f.env.Script_player_ai_observe(f.player);
-    assert.equal(o.inputs.length, 16);
-    near(o.inputs[10], 0.5); near(o.inputs[11], -0.5); near(o.inputs[12], 0);
-    near(o.inputs[13], 0.75); near(o.inputs[14], 0); near(o.inputs[15], 0.25);
+    assert.equal(o.inputs.length, constants.PLAYER_AI_INPUT_SIZE);
+    near(o.inputs[11], 0.5); near(o.inputs[12], -0.5); near(o.inputs[13], 0);
+    near(o.inputs[14], 0.75); near(o.inputs[15], 0); near(o.inputs[16], 0.25);
     assert(o.actions.includes(actions.seek_potion)); assert(o.actions.includes(actions.seek_xp));
     f.prefer(actions.seek_potion); f.env.tick(); assert(f.context.input_left);
     f.prefer(actions.seek_xp); f.global.ai_timer = 0; f.env.tick(); assert(f.context.input_down);
@@ -491,7 +524,7 @@ test('recursos sao percebidos no raio e criam acoes de busca mesmo sem inimigos'
     assert(!f.env.Script_player_ai_observe(f.player).actions.includes(actions.seek_potion));
     f.world.potions[0].x = 301; f.world.xp[0].y = 301;
     o = f.env.Script_player_ai_observe(f.player);
-    assert.deepEqual(o.inputs.slice(10), [0,0,0,0,0,0]);
+    assert.deepEqual(o.inputs.slice(11, 17), [0,0,0,0,0,0]);
     assert.deepEqual(o.actions, [actions.idle]);
 });
 
@@ -503,21 +536,120 @@ test('pocao limita vida, nao e gasta com vida cheia e recompensa apenas cura rea
     f.player.life = 480; f.env.collectPotion();
     assert.equal(f.player.life, 500); assert.equal(f.player.total_healing_received, 20);
     assert.equal(f.player.total_potions_collected, 1); assert.equal(consumed, 1);
-    f.env.tick(); near(f.global.ai_accumulated_reward, 10 + 20/60);
-    f.env.tick(); near(f.global.ai_accumulated_reward, 10 + 40/60);
+    f.env.tick(); near(f.global.ai_accumulated_reward, 10 + S/60);
+    f.env.tick(); near(f.global.ai_accumulated_reward, 10 + 2*S/60);
     f.global.game_paused = true; f.player.life = 400; f.env.collectPotion();
     assert.equal(consumed, 1);
 });
 
 test('bonus de nivel ocorre uma vez e resets nao reaproveitam recompensas anteriores', () => {
     const f = fixture(); f.env.tick(); f.player.total_levels_gained = 1;
-    f.env.tick(); near(f.global.ai_accumulated_reward, 20 + 20/60);
-    f.env.tick(); near(f.global.ai_accumulated_reward, 20 + 40/60);
+    f.env.tick(); near(f.global.ai_accumulated_reward, 20 + S/60);
+    f.env.tick(); near(f.global.ai_accumulated_reward, 20 + 2*S/60);
     f.env.Script_player_ai_reset(); f.env.tick(); assert.equal(f.training.length, 0);
-    f.env.tick(); near(f.global.ai_accumulated_reward, 20/60);
+    f.env.tick(); near(f.global.ai_accumulated_reward, S/60);
     f.player.life = 0; f.env.Script_death();
     assert.equal(f.saved[0].levels_gained, 1);
     assert.equal(f.saved[0].player_brain.output_size, 10);
+});
+
+test('penalidade de borda usa as quatro ultimas entradas', () => {
+    const f = fixture(); f.env.PLAYER_AI_EDGE_PENALTY_PER_SECOND = 1; f.env.tick();
+    const inputs = f.env.Script_player_ai_observe(f.player).inputs;
+    assert.deepEqual(inputs.slice(17), [1, 0, 1, 0]);
+    f.env.tick(); near(f.global.ai_accumulated_reward, (S - 1) / 60);
+});
+
+test('replay: treina so a transicao nova ate encher o minimo, depois usa lotes; memoria e circular', () => {
+    const f = fixture(), C = constants;
+    const decide = () => { f.global.ai_timer = 0; f.env.tick(); };
+    decide();
+    for (let i = 0; i < C.PLAYER_AI_REPLAY_MIN - 1; i++) decide();
+    assert.equal(f.global.ai_replay.length, C.PLAYER_AI_REPLAY_MIN - 1);
+    assert.equal(f.training.length, C.PLAYER_AI_REPLAY_MIN - 1);
+    decide();
+    assert.equal(f.training.length, C.PLAYER_AI_REPLAY_MIN - 1 + C.PLAYER_AI_REPLAY_BATCH);
+    const t = {inputs: [], action: 0, reward: 0, next_inputs: -4, next_actions: [], terminal: true};
+    f.global.ai_replay = []; f.global.ai_replay_next = 0;
+    for (let i = 0; i < C.PLAYER_AI_REPLAY_CAPACITY + 5; i++) f.env.Script_player_ai_replay_push({...t, id: i});
+    assert.equal(f.global.ai_replay.length, C.PLAYER_AI_REPLAY_CAPACITY);
+    assert.equal(f.global.ai_replay[0].id, C.PLAYER_AI_REPLAY_CAPACITY);
+    assert.equal(f.global.ai_replay[5].id, 5);
+});
+
+test('rede alvo calcula o bootstrap e e sincronizada no intervalo', () => {
+    const f = fixture(), C = constants;
+    f.env.tick();
+    f.env.Script_player_ai_learning_init();
+    const frozen = {forward: () => Array(actions.count).fill(2)};
+    f.global.ai_target_brain = frozen;
+    f.prefer(actions.idle); f.global.ai_timer = 0; f.env.tick();
+    // Q atual da acao anterior (approach) e 0 no mock; alvo usa max Q da rede alvo (2).
+    near(f.training[0].target[actions.approach], S/60 * C.PLAYER_AI_REWARD_SCALE + C.PLAYER_AI_GAMMA * 2);
+    f.global.ai_target_sync_timer = 1; f.global.ai_timer = 0; f.env.tick();
+    assert.notEqual(f.global.ai_target_brain, frozen);
+    assert.notEqual(f.global.ai_target_brain, f.global.ai_brain);
+    assert.deepEqual(f.global.ai_target_brain.weights_ih, f.global.ai_brain.weights_ih);
+    assert.equal(f.global.ai_target_sync_timer, C.PLAYER_AI_TARGET_SYNC_INTERVAL);
+});
+
+test('exploracao adaptativa reforca epsilon quando a sobrevivencia cai, por personagem', () => {
+    const f = fixture(), C = constants;
+    for (let i = 0; i < C.PLAYER_AI_ADAPT_WINDOW; i++) f.env.Script_player_ai_adapt_record_match(true, 30);
+    const ranged = f.global.ai_adapt_ranged;
+    near(ranged.best_average, 30); assert.equal(ranged.boost, 0);
+    let i = 0;
+    while (ranged.boosts === 0 && i < C.PLAYER_AI_ADAPT_WINDOW) { f.env.Script_player_ai_adapt_record_match(true, 10); i++; }
+    assert.equal(ranged.boosts, 1); near(ranged.boost, C.PLAYER_AI_ADAPT_BOOST);
+    assert.equal(ranged.cooldown, C.PLAYER_AI_ADAPT_COOLDOWN);
+    assert.equal(f.global.ai_adapt_melee.boost, 0);
+    near(f.env.Script_player_ai_adapt_epsilon(true, 1e9), C.PLAYER_AI_ADAPT_BOOST);
+    near(f.env.Script_player_ai_adapt_epsilon(false, 1e9), C.PLAYER_AI_EPSILON_MIN);
+    // Cooldown impede novo reforco imediato.
+    for (let k = 0; k < 5; k++) f.env.Script_player_ai_adapt_record_match(true, 1);
+    assert.equal(ranged.boosts, 1);
+    // O reforco decai a cada decisao de combate do personagem.
+    f.player.object_index = 'ranged'; f.global.ai_ranged_training_decisions = 1e6;
+    f.global.ai_timer = 0; f.env.tick();
+    near(ranged.boost, C.PLAYER_AI_ADAPT_BOOST - C.PLAYER_AI_ADAPT_BOOST_DECAY);
+    near(f.global.ai_epsilon, ranged.boost);
+});
+
+test('morte registra sobrevivencia so em treinamento e estado adaptativo e salvo e restaurado', () => {
+    const f = fixture(); f.env.tick(); f.player.life = 0; f.env.Script_death();
+    assert.deepEqual(f.global.ai_adapt_melee.recent_survival, [10]);
+    const saved = f.saved[0];
+    assert.deepEqual(saved.player_brain.adaptive_exploration.melee.recent_survival, [10]);
+    assert.equal(saved.player_learning.replay_capacity, constants.PLAYER_AI_REPLAY_CAPACITY);
+    f.global.ai_adapt_melee = f.env.Script_player_ai_adapt_new();
+    f.global.ai_replay = [1, 2, 3];
+    f.files.set('adapt.json', JSON.stringify(saved));
+    assert(f.env.Script_load_ai_telemetry('adapt.json'));
+    assert.deepEqual(f.global.ai_adapt_melee.recent_survival, [10]);
+    assert.equal(f.global.ai_replay.length, 0);
+    assert.notEqual(f.global.ai_target_brain, f.global.ai_brain);
+    const e = fixture();
+    e.env.Object_input.input_toggle_ai_training = true; e.env.toggle();
+    e.env.tick(); e.player.life = 0; e.env.Script_death();
+    assert.deepEqual(e.global.ai_adapt_melee.recent_survival, []);
+});
+
+test('invencibilidade: um acerto bloqueia dano por 15 frames, inclusive de outros inimigos no mesmo frame', () => {
+    const f = fixture();
+    Object.assign(f.player, {knockback_x: 0, knockback_y: 0, _impact_force: 8, currently_state: 0});
+    f.env.state = {idle: 0, walk: 1, dead: 2}; f.env.Script_screenshake = () => {};
+    load(f.env, f.player, `function hit() {${read('objects/Object_player/Collision_Object_enemy.gml')}}`, ['hit']);
+    const step = () => { if (f.player.invincible_timer > 0) f.player.invincible_timer--; };
+    const a = {x: 10, y: 0, life: 100, strength: 50}, b = {x: -10, y: 0, life: 100, strength: 50};
+    f.player.other = a; f.env.hit(); f.player.other = b; f.env.hit();
+    assert.equal(f.player.life, 450); assert.equal(f.player.total_damage_taken, 50);
+    assert.equal(f.player.invincible_timer, 15);
+    let frames = 1;
+    while (true) { step(); f.player.other = a; f.env.hit(); if (f.player.life < 450) break; frames++; }
+    assert.equal(frames, 15);
+    assert.equal(f.player.life, 400);
+    const draw = read('objects/Object_player/Draw_0.gml');
+    assert(/invincible_timer > 0[\s\S]*gpu_set_fog\(true, c_white/.test(draw));
 });
 
 console.log(`${passed} testes de regressao passaram.`);

@@ -3,12 +3,14 @@ function NeuralNetwork(_input_size, _hidden_size, _output_size) constructor {
     hidden_size = _hidden_size;
     output_size = _output_size;
     
-    // Pesos e Vieses
+    // Pesos e Vieses: escala 1/sqrt(entradas) evita saturar a sigmoid no inicio.
+    var _scale_ih = 1 / sqrt(max(1, input_size));
+    var _scale_ho = 1 / sqrt(max(1, hidden_size));
     weights_ih = array_create(hidden_size, 0);
     for (var i = 0; i < hidden_size; i++) {
         weights_ih[i] = array_create(input_size, 0);
         for (var j = 0; j < input_size; j++) {
-            weights_ih[i][j] = random_range(-1, 1);
+            weights_ih[i][j] = random_range(-_scale_ih, _scale_ih);
         }
     }
     
@@ -16,14 +18,12 @@ function NeuralNetwork(_input_size, _hidden_size, _output_size) constructor {
     for (var i = 0; i < output_size; i++) {
         weights_ho[i] = array_create(hidden_size, 0);
         for (var j = 0; j < hidden_size; j++) {
-            weights_ho[i][j] = random_range(-1, 1);
+            weights_ho[i][j] = random_range(-_scale_ho, _scale_ho);
         }
     }
     
     bias_h = array_create(hidden_size, 0);
     bias_o = array_create(output_size, 0);
-    for(var i = 0; i < hidden_size; i++) bias_h[i] = random_range(-0.5, 0.5);
-    for(var i = 0; i < output_size; i++) bias_o[i] = random_range(-0.5, 0.5);
 
     // Função de Ativação (Sigmoid)
     static activate = function(_val) {

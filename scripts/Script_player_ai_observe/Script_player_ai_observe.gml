@@ -42,7 +42,9 @@ function Script_player_ai_observe(_player) {
     var _inputs = [
         (_enemy == noone) ? 1 : clamp(_distance / 500.0, 0, 1),
         clamp(_player.life / max(1, _player.max_life), 0, 1),
-        _direction / 360.0,
+        // Seno/cosseno evitam o salto artificial entre 359 e 0 graus.
+        (_enemy == noone) ? 0 : lengthdir_x(1, _direction),
+        (_enemy == noone) ? 0 : lengthdir_y(1, _direction),
         _dash_ready ? 1.0 : 0.0,
         clamp(_nearby_count / PLAYER_AI_ENEMY_COUNT_LIMIT, 0, 1),
         _proximity[0],

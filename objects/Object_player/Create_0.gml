@@ -26,6 +26,10 @@ knockback_x = 0;
 knockback_y = 0;
 knockback_friction = 0.1;
 
+// Invencibilidade apos sofrer dano (contando o frame do acerto).
+invincible_frames_max = 15;
+invincible_timer = 0;
+
 dash_circle = instance_create_layer(
     x, y,
     layer,

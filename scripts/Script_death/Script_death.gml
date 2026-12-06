@@ -12,6 +12,11 @@ function Script_death(){
     var _match_id = global.match_counter;
     
     var _character = (object_index == Object_player_meele) ? "MELEE" : "RANGED";
+    // So partidas de treinamento alimentam a exploracao adaptativa.
+    if (global.bot_mode != "DESLIGADO" && global.player_ai_training) {
+        Script_player_ai_adapt_record_match(_character == "RANGED", Object_game.survival_time);
+    }
+    Script_player_ai_adapt_init();
     var _filename = Script_telemetry_filename(_match_id, _character, global.ia_director);
 
     var _match_stats = {
@@ -35,7 +40,10 @@ function Script_death(){
         levels_gained: total_levels_gained,
         perks_collected: variable_global_exists("perks_collected") ? global.perks_collected : [],
         reward_profile: {
-            name: "survival_priority_edge_v1",
+            name: "survival_priority_edge_v3",
+            reward_scale: PLAYER_AI_REWARD_SCALE,
+            td_error_clip: PLAYER_AI_TD_ERROR_CLIP,
+            learning_rate: PLAYER_AI_LEARNING_RATE,
             per_second_alive: PLAYER_AI_SURVIVAL_REWARD_PER_SECOND,
             near_edge_penalty_per_second: PLAYER_AI_EDGE_PENALTY_PER_SECOND,
             edge_penalty_start_proximity: PLAYER_AI_EDGE_PENALTY_START,
@@ -54,20 +62,40 @@ function Script_death(){
             initial_epsilon: PLAYER_AI_EPSILON_START,
             minimum_epsilon: PLAYER_AI_EPSILON_MIN,
             decay_per_combat_decision: PLAYER_AI_EPSILON_DECAY,
+            decay_counter: "per_character",
             decision_interval_frames: PLAYER_AI_DECISION_INTERVAL,
             training_decisions: global.ai_training_decisions,
             melee_training_decisions: global.ai_melee_training_decisions,
-            ranged_training_decisions: global.ai_ranged_training_decisions
+            ranged_training_decisions: global.ai_ranged_training_decisions,
+            adaptive: {
+                window_matches: PLAYER_AI_ADAPT_WINDOW,
+                drop_ratio: PLAYER_AI_ADAPT_DROP_RATIO,
+                boost_epsilon: PLAYER_AI_ADAPT_BOOST,
+                boost_decay_per_decision: PLAYER_AI_ADAPT_BOOST_DECAY,
+                cooldown_matches: PLAYER_AI_ADAPT_COOLDOWN,
+                best_average_decay_per_match: PLAYER_AI_ADAPT_BEST_DECAY,
+                melee: global.ai_adapt_melee,
+                ranged: global.ai_adapt_ranged
+            }
+        },
+        game_rules: {player_invincibility_frames: invincible_frames_max},
+        player_learning: {
+            replay_capacity: PLAYER_AI_REPLAY_CAPACITY,
+            replay_batch: PLAYER_AI_REPLAY_BATCH,
+            replay_min_size: PLAYER_AI_REPLAY_MIN,
+            replay_size: variable_global_exists("ai_replay") ? array_length(global.ai_replay) : 0,
+            target_sync_interval: PLAYER_AI_TARGET_SYNC_INTERVAL
         },
         player_perception: {
             radius: PLAYER_AI_PERCEPTION_RADIUS,
             enemy_count_limit: PLAYER_AI_ENEMY_COUNT_LIMIT,
-            input_order: ["nearest_enemy_distance", "health_ratio", "nearest_enemy_direction", "dash_ready", "nearby_enemy_count", "enemy_up_proximity", "enemy_down_proximity", "enemy_left_proximity", "enemy_right_proximity", "is_ranged", "potion_proximity", "potion_dx", "potion_dy", "xp_proximity", "xp_dx", "xp_dy", "left_edge_proximity", "right_edge_proximity", "top_edge_proximity", "bottom_edge_proximity"],
+            input_order: ["nearest_enemy_distance", "health_ratio", "nearest_enemy_direction_x", "nearest_enemy_direction_y", "dash_ready", "nearby_enemy_count", "enemy_up_proximity", "enemy_down_proximity", "enemy_left_proximity", "enemy_right_proximity", "is_ranged", "potion_proximity", "potion_dx", "potion_dy", "xp_proximity", "xp_dx", "xp_dy", "left_edge_proximity", "right_edge_proximity", "top_edge_proximity", "bottom_edge_proximity"],
             sector_order: ["up", "down", "left", "right"],
             resource_input_order: ["potion_proximity", "potion_dx", "potion_dy", "xp_proximity", "xp_dx", "xp_dy"],
             boundary_input_order: ["left_edge_proximity", "right_edge_proximity", "top_edge_proximity", "bottom_edge_proximity"],
             boundary_encoding: "1 at edge; fades to 0 at half room width or height",
-            proximity_encoding: "1 - distance / radius; empty = 0"
+            proximity_encoding: "1 - distance / radius; empty = 0",
+            direction_encoding: "cos/sin of nearest enemy direction (GameMaker y down); no enemy = 0, 0"
         },
         director_model_type: global.ia_director,
         director_model_id: global.director_model_id,
@@ -100,7 +128,8 @@ function Script_death(){
             training_decisions: global.ai_training_decisions,
             melee_training_decisions: global.ai_melee_training_decisions,
             ranged_training_decisions: global.ai_ranged_training_decisions,
-            ai_epsilon: global.ai_epsilon 
+            ai_epsilon: global.ai_epsilon,
+            adaptive_exploration: {melee: global.ai_adapt_melee, ranged: global.ai_adapt_ranged}
         };
     }
 
