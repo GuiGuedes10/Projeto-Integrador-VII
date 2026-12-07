@@ -152,6 +152,7 @@
     {"id":{"name":"Sprite_meele_idle","path":"sprites/Sprite_meele_idle/Sprite_meele_idle.yy",},},
     {"id":{"name":"Sprite_meele_walk_down","path":"sprites/Sprite_meele_walk_down/Sprite_meele_walk_down.yy",},},
     {"id":{"name":"Sprite_meele_walk_to_the_side","path":"sprites/Sprite_meele_walk_to_the_side/Sprite_meele_walk_to_the_side.yy",},},
+    {"id":{"name":"Sprite_meele_walk_transverse","path":"sprites/Sprite_meele_walk_transverse/Sprite_meele_walk_transverse.yy",},},
     {"id":{"name":"Sprite_ragend_idle","path":"sprites/Sprite_ragend_idle/Sprite_ragend_idle.yy",},},
     {"id":{"name":"Sprite_ragend_walk_down","path":"sprites/Sprite_ragend_walk_down/Sprite_ragend_walk_down.yy",},},
     {"id":{"name":"Sprite_ragend_walk_to_the_side","path":"sprites/Sprite_ragend_walk_to_the_side/Sprite_ragend_walk_to_the_side.yy",},},
