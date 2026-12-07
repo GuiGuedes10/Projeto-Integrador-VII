@@ -747,4 +747,115 @@ test('spawn aplica vida, velocidade e dano de cada acao nas variaveis que o inim
     created.length = 0; f.env.Script_execute_spawning(0); assert.equal(created.length, 0);
 });
 
+const RUNNER = 'objects/Object_test_runner/';
+const runnerMacros = Object.fromEntries([...read(RUNNER + 'Create_0.gml').matchAll(/#macro (\w+) "([^"]+)"/g)].map(([, k, v]) => [k, v]));
+const runnerTotal = name => Number(read(RUNNER + 'Create_0.gml').match(new RegExp(`${name} = (\\d+)`))[1]);
+// Cada chamada equivale a abrir o jogo: globais novas, mas o mesmo disco.
+function runnerFixture(disk, resume) {
+    const f = fixture();
+    const runner = Object.fromEntries(['training_matches', 'validation_matches', 'initial_seed', 'configs', 'config_index', 'finished',
+        'last_match_counter', 'start_config', 'update_phase', 'advance', 'brain_to_save', 'save_progress', 'read_progress',
+        'load_progress', 'character', 'director'].map(k => [k, undefined]));
+    const state = {f, runner, closed: 0, seeds: [], crashOn: null};
+    const crash = step => { if (state.crashOn === step) throw new Error('queda'); };
+    Object.assign(f.env, runnerMacros, {undefined, room: 'menu', Room_game: 'game', randomize: () => {},
+        random_set_seed: v => state.seeds.push(v), room_goto: r => { f.env.room = r; }, game_end: () => { state.closed++; },
+        is_undefined: v => v === undefined, string_byte_length: t => Buffer.byteLength(t), buffer_fixed: 0, buffer_string: 0,
+        buffer_create: () => ({text: ''}), buffer_write: (h, t, v) => { h.text = v; }, buffer_read: h => h.text, buffer_delete: () => {},
+        buffer_save: (h, n) => {
+            if (state.crashOn === 'save') { disk.set(n, h.text.slice(0, 50)); crash('save'); }
+            disk.set(n, h.text);
+        },
+        buffer_load: n => ({text: disk.get(n)}), file_exists: n => disk.has(n),
+        file_delete: n => { disk.delete(n); },
+        file_rename: (from, to) => { crash('rename'); assert(!disk.has(to)); disk.set(to, disk.get(from)); disk.delete(from); }});
+    f.global.test_resume = resume;
+    load(f.env, runner, `function runnerCreate() {${read(RUNNER + 'Create_0.gml')}}
+        function roomEnd() {${read(RUNNER + 'Other_5.gml')}}
+        function runnerStep() {${read(RUNNER + 'Step_0.gml')}}
+        function roomStart() {${read(RUNNER + 'Other_4.gml')}}`, ['runnerCreate', 'roomEnd', 'runnerStep', 'roomStart']);
+    state.open = () => { f.env.runnerCreate(); return state; };
+    state.match = () => { f.global.match_counter++; f.env.roomEnd(); };
+    return state;
+}
+
+test('bateria de testes: 6 combinacoes de treino + validacao, cada uma do zero, e fecha o jogo', () => {
+    const disk = new Map(), train = runnerTotal('training_matches'), validation = runnerTotal('validation_matches');
+    const t = runnerFixture(disk, false), {f, runner} = t;
+    f.global.match_counter = 57; f.global.player_ai_training = false; f.global.ai_replay = [1];
+    f.global.ai_q_table = {antigo: [1]};
+    t.open();
+    assert.equal(f.env.room, 'game'); assert.equal(f.global.bot_mode, 'LIGADO');
+    f.global.spawner_timer_30s = 27; f.env.roomStart(); assert.equal(f.global.spawner_timer_30s, 0);
+    f.env.Object_input = {input_toggle_bot: true, input_toggle_ai_training: true}; f.env.runnerStep();
+    assert.deepEqual(f.env.Object_input, {input_toggle_bot: false, input_toggle_ai_training: false});
+    const runs = [], brains = new Set(), models = new Set();
+    let total = 0;
+    while (!t.closed && total < 5000) {
+        const key = `${f.global.current_character} x ${runner.director}`;
+        let run = runs.at(-1);
+        if (!run || run.key !== key) {
+            runs.push(run = {key, train: 0, validation: 0});
+            assert.equal(f.global.match_counter, 1); assert.equal(f.global.ai_replay.length, 0);
+            assert.deepEqual(f.global.ai_q_table, {}); assert.equal(f.global.ai_training_decisions, 0);
+            assert.equal(f.global.ai_epsilon, constants.PLAYER_AI_EPSILON_START);
+            brains.add(f.global.ai_brain); models.add(f.global.player_model_id);
+            // Simula o aprendizado da combinacao, que nao pode vazar para a proxima.
+            f.global.ai_replay.push(1); f.global.ai_q_table.x = [1]; f.global.ai_training_decisions = 9; f.global.ai_epsilon = 0.1;
+        }
+        // Nenhum treino pode ocorrer depois da primeira validacao.
+        if (f.global.player_ai_training) { assert.equal(run.validation, 0); run.train++; } else run.validation++;
+        assert(brains.has(f.global.ai_brain), 'a validacao usa a rede treinada');
+        total++; t.match();
+    }
+    assert.deepEqual(runs, ['Ranged x Q_TABLE', 'Meele x Q_TABLE', 'Ranged x FSM', 'Meele x FSM', 'Ranged x UTILITY', 'Meele x UTILITY']
+        .map(key => ({key, train, validation})));
+    assert.equal(t.closed, 1); assert.equal(brains.size, 6); assert.equal(models.size, 6); assert.equal(new Set(t.seeds).size, 1);
+    f.env.roomEnd(); assert.equal(t.closed, 1);
+    assert.equal(disk.size, 0, 'bateria concluida nao deixa progresso para continuar');
+});
+
+test('bateria retoma de onde parou, com todo o aprendizado', () => {
+    const disk = new Map(), train = runnerTotal('training_matches'), all = train + runnerTotal('validation_matches');
+    let t = runnerFixture(disk, false).open(), g = t.f.global;
+    for (let i = 0; i < all + 5; i++) t.match();
+    assert.equal(t.runner.config_index, 1); assert.equal(g.match_counter, 6);
+    g.ai_brain.weights_ih[3][4] = 0.777; g.ai_target_brain.weights_ho[2][1] = 0.555;
+    g.ai_replay.push({inputs: [0.5], action: 2, reward: -1, next_inputs: -4, next_actions: [], terminal: true}); g.ai_replay_next = 1;
+    g.ai_q_table['s'] = [1, 2]; g.ai_epsilon = 0.33; g.ai_training_decisions = 44; g.ai_melee_training_decisions = 44;
+    g.ai_adapt_melee.boost = 0.2; g.ai_target_sync_timer = 123;
+    t.match();
+    const keys = ['match_counter', 'player_model_id', 'director_model_id', 'ai_replay', 'ai_replay_next', 'ai_q_table', 'ai_epsilon', 'ai_training_decisions',
+        'ai_melee_training_decisions', 'ai_ranged_training_decisions', 'ai_adapt_melee', 'ai_adapt_ranged', 'ai_target_sync_timer', 'current_character', 'player_ai_training', 'bot_mode'];
+    const expected = JSON.stringify(keys.map(k => g[k]));
+    // Fechar no meio da partida seguinte descarta so essa partida.
+    g.ai_brain.weights_ih[3][4] = 9; g.ai_epsilon = 9; t.f.env.roomEnd();
+    t = runnerFixture(disk, true).open(); g = t.f.global;
+    assert.equal(JSON.stringify(keys.map(k => g[k])), expected);
+    assert.equal(g.ai_brain.weights_ih[3][4], 0.777); assert.equal(g.ai_target_brain.weights_ho[2][1], 0.555);
+    assert.equal(typeof g.ai_brain.forward, 'function'); assert.equal(typeof g.ai_target_brain.forward, 'function');
+    assert.equal(t.runner.director, 'Q_TABLE'); assert.equal(t.f.env.room, 'game');
+    // Retomar durante a validacao mantem os pesos congelados.
+    while (g.match_counter <= train) t.match();
+    t = runnerFixture(disk, true).open(); assert.equal(t.f.global.player_ai_training, false);
+    let left = 0; while (!t.closed && left < 5000) { t.match(); left++; }
+    assert.equal(left, all * 5 - train); assert.equal(t.closed, 1);
+});
+
+test('bateria sobrevive a queda durante a gravacao e ignora progresso invalido', () => {
+    for (const [step, counter] of [['save', 4], ['rename', 5]]) {
+        const disk = new Map(), t = runnerFixture(disk, false).open();
+        for (let i = 0; i < 3; i++) t.match();
+        t.crashOn = step; assert.throws(t.match, /queda/);
+        const r = runnerFixture(disk, true).open(); assert.equal(r.f.global.match_counter, counter, step);
+        r.match(); assert.equal(runnerFixture(disk, true).open().f.global.match_counter, counter + 1);
+    }
+    for (const bad of ['', '{', '{}', '[]', '{"q_table":{},"brain":1}']) {
+        const r = runnerFixture(new Map([[runnerMacros.TEST_PROGRESS_FILE, bad]]), true).open();
+        assert.equal(r.f.global.match_counter, 1); assert.equal(r.runner.config_index, 0);
+    }
+    const disk = new Map(), t = runnerFixture(disk, false).open(); t.match();
+    assert.equal(runnerFixture(disk, false).open().f.global.match_counter, 1, 'rodar do zero ignora o progresso');
+});
+
 console.log(`${passed} testes de regressao passaram.`);

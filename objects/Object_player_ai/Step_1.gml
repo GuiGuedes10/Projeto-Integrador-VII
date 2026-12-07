@@ -1,4 +1,3 @@
-// Produz comandos antes do Step do jogador, sem modificar o input fisico.
 input_left = false;
 input_right = false;
 input_top = false;

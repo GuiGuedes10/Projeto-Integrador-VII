@@ -1,6 +1,7 @@
 //global.ia_director = "Q_TABLE";
 global.ia_director = "FSM";
 //global.ia_director = "UTILITY";
+if (instance_exists(Object_test_runner)) global.ia_director = Object_test_runner.director;
 
 if (global.ia_director == "Q_TABLE") {
     if (!variable_global_exists("ai_q_table")) global.ai_q_table = {};

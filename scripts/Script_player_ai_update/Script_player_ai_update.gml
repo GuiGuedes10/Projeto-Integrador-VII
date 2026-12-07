@@ -1,4 +1,3 @@
-// Executado no contexto de Object_player_ai, inclusive antes de salvar uma morte.
 function Script_player_ai_update(_terminal = false) {
     var _player = instance_find(Object_player, 0);
     if (_player == noone) {
@@ -16,7 +15,6 @@ function Script_player_ai_update(_terminal = false) {
     var _observation = Script_player_ai_observe(_player);
     var _frame_reward = _is_dead ? -300.0 : PLAYER_AI_SURVIVAL_REWARD_PER_SECOND / game_get_speed(gamespeed_fps);
 
-    // Penalidade suave quando qualquer entrada de proximidade da borda excede o limite.
     if (!_is_dead) {
         var _edge_proximity = max(max(_observation.inputs[17], _observation.inputs[18]),
                                   max(_observation.inputs[19], _observation.inputs[20]));
@@ -28,7 +26,6 @@ function Script_player_ai_update(_terminal = false) {
         _frame_reward -= PLAYER_AI_EDGE_PENALTY_PER_SECOND * _edge_penalty_factor / game_get_speed(gamespeed_fps);
     }
 
-    // Contadores cumulativos independem do alvo atual e do XP gasto ao subir de nivel.
     _frame_reward += (_player.total_damage_dealt - last_damage_dealt) * PLAYER_AI_DAMAGE_REWARD;
     _frame_reward -= (_player.total_damage_taken - last_damage_taken) * PLAYER_AI_DAMAGE_TAKEN_PENALTY;
     _frame_reward += (_player.total_kills - last_kills) * PLAYER_AI_KILL_REWARD;
@@ -56,7 +53,6 @@ function Script_player_ai_update(_terminal = false) {
         }
 
         global.ai_timer = PLAYER_AI_DECISION_INTERVAL;
-        // Uma decisao sem inimigos so permite esperar; nao gasta a janela de exploracao.
         if (global.player_ai_training) {
             var _is_ranged = (_player.object_index == Object_player_ranged);
             var _adapt = Script_player_ai_adapt_state(_is_ranged);
@@ -69,7 +65,6 @@ function Script_player_ai_update(_terminal = false) {
                 }
                 _adapt.boost = max(0, _adapt.boost - PLAYER_AI_ADAPT_BOOST_DECAY);
             }
-            // Cada personagem tem sua propria fase de exploracao, reforcada quando o desempenho cai.
             var _character_decisions = _is_ranged
                 ? global.ai_ranged_training_decisions : global.ai_melee_training_decisions;
             global.ai_epsilon = Script_player_ai_adapt_epsilon(_is_ranged, _character_decisions);
@@ -91,8 +86,6 @@ function Script_player_ai_update(_terminal = false) {
         global.ai_current_action = _best_action;
     }
 
-    // Sem alvo o episodio continua, mas nenhum comando de combate e emitido.
-    // Recursos tambem podem ser buscados quando nao ha inimigos.
 
     if (_observation.enemy == noone && global.ai_current_action < player_ai_action.seek_potion) return;
     var _dir = _observation.direction;

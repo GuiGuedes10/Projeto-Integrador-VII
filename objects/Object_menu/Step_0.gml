@@ -22,14 +22,25 @@ if(cooldown == 0){
 
 if (_confirma) {
     if (estado_atual == 0) { 
-        switch(index_selecionado) {
-            case 0: 
+        switch(opcoes[index_selecionado]) {
+            case "Jogar":
                 estado_atual = 1;               
                 opcoes = menu_personagens;     
                 index_selecionado = 0;         
                 break;
                 
-            case 1: 
+            case "Continuar testes":
+                global.test_resume = true;
+                instance_create_depth(0, 0, 0, Object_test_runner);
+                break;
+
+            case "Rodar testes":
+            case "Rodar testes do zero":
+                global.test_resume = false;
+                instance_create_depth(0, 0, 0, Object_test_runner);
+                break;
+
+            case "Sair":
                 game_end();
                 break;
         }

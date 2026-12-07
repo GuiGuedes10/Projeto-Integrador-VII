@@ -2,7 +2,6 @@ function Script_player_ai_observe(_player) {
     var _enemy = noone;
     var _distance = infinity;
     var _nearby_count = 0;
-    // Ordem fixa dos setores: cima, baixo, esquerda, direita.
     var _proximity = [0, 0, 0, 0];
     with (Object_enemy) {
         if (life > 0) {
@@ -12,7 +11,6 @@ function Script_player_ai_observe(_player) {
                 var _dx = x - _player.x;
                 var _dy = y - _player.y;
                 var _sector;
-                // Na diagonal exata, o setor horizontal vence; nenhum inimigo e contado duas vezes.
                 if (abs(_dx) >= abs(_dy)) {
                     _sector = (_dx < 0) ? 2 : 3;
                 } else {
@@ -32,7 +30,6 @@ function Script_player_ai_observe(_player) {
     var _dash_ready = (_player.dash_cooldown <= 0 && !_player.dash_started);
     var _potion = Script_player_ai_resource(_player, Object_life_potion);
     var _xp = Script_player_ai_resource(_player, Object_Xp);
-    // Proximidade de cada borda: 1 junto da borda, 0 a meia largura/altura do mapa.
     var _half_room_width = max(1, room_width * 0.5);
     var _half_room_height = max(1, room_height * 0.5);
     var _edge_left = clamp(1 - (_player.x / _half_room_width), 0, 1);
@@ -42,7 +39,6 @@ function Script_player_ai_observe(_player) {
     var _inputs = [
         (_enemy == noone) ? 1 : clamp(_distance / 500.0, 0, 1),
         clamp(_player.life / max(1, _player.max_life), 0, 1),
-        // Seno/cosseno evitam o salto artificial entre 359 e 0 graus.
         (_enemy == noone) ? 0 : lengthdir_x(1, _direction),
         (_enemy == noone) ? 0 : lengthdir_y(1, _direction),
         _dash_ready ? 1.0 : 0.0,
@@ -75,7 +71,6 @@ function Script_player_ai_observe(_player) {
     return {potion: _potion, xp: _xp, enemy: _enemy, direction: _direction, dash_ready: _dash_ready, inputs: _inputs, actions: _actions};
 }
 
-// Tres entradas por recurso: proximidade, deslocamento X e deslocamento Y.
 function Script_player_ai_resource(_player, _object) {
     var _target = instance_nearest(_player.x, _player.y, _object);
     if (_target == noone) return {target: noone, direction: 0, inputs: [0, 0, 0]};
