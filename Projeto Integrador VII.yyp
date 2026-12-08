@@ -161,6 +161,7 @@
     {"id":{"name":"Sprite_meele_walk_down","path":"sprites/Sprite_meele_walk_down/Sprite_meele_walk_down.yy",},},
     {"id":{"name":"Sprite_meele_walk_to_the_side","path":"sprites/Sprite_meele_walk_to_the_side/Sprite_meele_walk_to_the_side.yy",},},
     {"id":{"name":"Sprite_meele_walk_transverse","path":"sprites/Sprite_meele_walk_transverse/Sprite_meele_walk_transverse.yy",},},
+    {"id":{"name":"Sprite_meele_walk_up_transverse","path":"sprites/Sprite_meele_walk_up_transverse/Sprite_meele_walk_up_transverse.yy",},},
     {"id":{"name":"Sprite_meele_walk_up","path":"sprites/Sprite_meele_walk_up/Sprite_meele_walk_up.yy",},},
     {"id":{"name":"Sprite_path_1","path":"sprites/Sprite_path_1/Sprite_path_1.yy",},},
     {"id":{"name":"Sprite_path_2","path":"sprites/Sprite_path_2/Sprite_path_2.yy",},},
