@@ -1,4 +1,3 @@
-// Fica branco enquanto estiver invencivel apos um acerto.
 if (invincible_timer > 0 && life > 0) {
     gpu_set_fog(true, c_white, 0, 0);
     draw_self();

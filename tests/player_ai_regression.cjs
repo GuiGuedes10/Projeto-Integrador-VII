@@ -1,6 +1,3 @@
-// Executa a logica dos arquivos GML com a API do motor simulada.
-// Este subconjunto compativel com JavaScript nao substitui a compilacao GameMaker.
-// Uso: node tests/player_ai_regression.cjs
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -29,7 +26,6 @@ function translate(source) {
         source = source.slice(0, start) + 'for (const enemy of world.enemies) { with (enemy) {' +
             source.slice(start + marker.length, end) + '}' + source.slice(end);
     }
-    // As funcoes de IA ja sao vinculadas ao contexto da instancia simulada.
     return source.replace(/with \(Object_player_ai\) /g, '').replace(/\bexit;/g, 'return;');
 }
 
@@ -55,7 +51,6 @@ function fixture() {
         'input_down', 'input_mb_left', 'input_shift', 'input_confirm', 'player_walk',
         'input_aim_direction', 'input_dash_direction'
     ]);
-    // Simula variaveis de instancia ausentes, sem inicializa-las no proprio teste.
     const context = new Proxy({}, {
         has: (target, key) => contextKeys.has(key) || Reflect.has(target, key),
         get: (target, key) => {
@@ -80,7 +75,6 @@ function fixture() {
     }
     const global = {game_paused: false, bot_mode: 'LIGADO', ai_epsilon: 0.5,
         ia_director: 'FSM', ai_brain: new NeuralNetwork(constants.PLAYER_AI_INPUT_SIZE, constants.PLAYER_AI_HIDDEN_SIZE, actions.count)};
-    // O jogador fica na origem (canto do mapa); a penalidade de borda tem teste proprio.
     const env = {...constants, PLAYER_AI_EDGE_PENALTY_PER_SECOND: 0, ...identityConstants, player_ai_action: actions, world, global, NeuralNetwork, id: context,
         game_get_speed: () => 60, gamespeed_fps: 0, noone: -4, infinity: Infinity, Object_player: 'player', Object_enemy: 'enemy',
         Object_life_potion: 'potion', Object_Xp: 'xp', Object_player_ai: 'ai', Object_player_meele: 'melee', Object_player_ranged: 'ranged', Object_death_menu: 'death_menu',
@@ -155,7 +149,7 @@ test('Create inicializa estado antes do primeiro Step, inclusive apos recriar a 
     assert.equal(f.context.input_aim_direction, 0);
     f.env.tick();
     delete f.context.episode_player;
-    f.env.tick(); // Protecao adicional para instancias com estado antigo.
+    f.env.tick();
     assert.equal(f.context.episode_player, f.player);
     const project = JSON.parse(read('Projeto Integrador VII.yyp').replace(/,(?=\s*[}\]])/g, ''));
     for (const name of ['reset', 'observe', 'learn']) {
@@ -241,7 +235,6 @@ test('morte sem inimigos treina uma vez, sem bootstrap, antes de salvar', () => 
     const f = fixture(); f.env.tick(); f.world.enemies = []; f.player.life = 0;
     f.prefer(actions.idle); f.env.Script_death();
     assert.equal(f.training.length, 1);
-    // -300 escalado vira -3, dentro do limite do erro TD a partir de Q atual 0.
     near(f.training[0].target[actions.approach], -300 * constants.PLAYER_AI_REWARD_SCALE);
     near(f.training[0].rate, constants.PLAYER_AI_LEARNING_RATE);
     assert.equal(f.saved.length, 1); assert.equal(f.saved[0].player_brain.bias_o[0], 1);
@@ -387,7 +380,6 @@ test('IDs nao usam RNG e arquivos antigos recebem identificacao explicita de ori
 test('erro TD e limitado mesmo quando Q atual esta longe do alvo', () => {
     const f = fixture(); f.env.tick(); f.world.enemies = []; f.player.life = 0;
     f.env.Script_death();
-    // Q atual 10 (acao preferida) e alvo -3: o passo fica limitado ao clip.
     near(f.training[0].target[actions.approach], 10 - constants.PLAYER_AI_TD_ERROR_CLIP);
 });
 
@@ -497,7 +489,6 @@ test('salvamento preserva arquivos quando contador e identificador da sessao rep
     assert(first.telemetry_file.includes(identityConstants.PLAYER_AI_IMPLEMENTATION_VERSION + '_MELEE_Q_TABLE'));
     assert(/^[a-zA-Z0-9_-]+\.json$/.test(first.telemetry_file));
     f.player.death_processed = false; f.global.match_counter = 1;
-    // Reproduz a mesma data, timer e contador de uma nova execucao.
     f.global.model_identity_counter--;
     f.env.Script_death();
     assert.notEqual(f.saved[1].telemetry_file, first.telemetry_file);
@@ -585,7 +576,6 @@ test('rede alvo calcula o bootstrap e e sincronizada no intervalo', () => {
     const frozen = {forward: () => Array(actions.count).fill(2)};
     f.global.ai_target_brain = frozen;
     f.prefer(actions.idle); f.global.ai_timer = 0; f.env.tick();
-    // Q atual da acao anterior (approach) e 0 no mock; alvo usa max Q da rede alvo (2).
     near(f.training[0].target[actions.approach], S/60 * C.PLAYER_AI_REWARD_SCALE + C.PLAYER_AI_GAMMA * 2);
     f.global.ai_target_sync_timer = 1; f.global.ai_timer = 0; f.env.tick();
     assert.notEqual(f.global.ai_target_brain, frozen);
@@ -606,10 +596,8 @@ test('exploracao adaptativa reforca epsilon quando a sobrevivencia cai, por pers
     assert.equal(f.global.ai_adapt_melee.boost, 0);
     near(f.env.Script_player_ai_adapt_epsilon(true, 1e9), C.PLAYER_AI_ADAPT_BOOST);
     near(f.env.Script_player_ai_adapt_epsilon(false, 1e9), C.PLAYER_AI_EPSILON_MIN);
-    // Cooldown impede novo reforco imediato.
     for (let k = 0; k < 5; k++) f.env.Script_player_ai_adapt_record_match(true, 1);
     assert.equal(ranged.boosts, 1);
-    // O reforco decai a cada decisao de combate do personagem.
     f.player.object_index = 'ranged'; f.global.ai_ranged_training_decisions = 1e6;
     f.global.ai_timer = 0; f.env.tick();
     near(ranged.boost, C.PLAYER_AI_ADAPT_BOOST - C.PLAYER_AI_ADAPT_BOOST_DECAY);
@@ -660,7 +648,6 @@ function directorFixture() {
     Object.assign(f.env, fsmConstants, {power: Math.pow, choose: (...xs) => xs[0]});
     f.global.max_enemies = 10;
     f.global.director_telemetry = {fsm_state_counts: {}, fsm_transitions: {}};
-    // O Create do diretor chama Script_fsm_reset; as variaveis ja existem na instancia.
     const director = {fsm_state: 'BUILD_UP', fsm_state_time: 0}; director.id = director;
     load(f.env, director, read('scripts/Script_get_game_state/Script_get_game_state.gml'), ['Script_get_game_state', 'Script_director_metrics']);
     load(f.env, director, fsmSource, ['Script_choose_action_fsm', 'Script_fsm_reset', 'Script_fsm_record_state', 'Script_fsm_record_transition']);
@@ -673,7 +660,6 @@ test('FSM percorre BUILD_UP -> PEAK -> RELAX -> BUILD_UP com memoria entre decis
     const f = directorFixture(), d = f.director;
     const step = () => f.env.Script_choose_action_fsm('');
     f.setEnemies(2);
-    // Rampa de pressao: tanque, equilibrado, enxame rapido, alto dano.
     assert.deepEqual([step(), step(), step(), step()], [2, 4, 1, 3]);
     assert.equal(d.fsm_state, 'BUILD_UP');
     assert.equal(step(), 5); assert.equal(d.fsm_state, 'PEAK');
@@ -727,7 +713,6 @@ test('spawn aplica vida, velocidade e dano de cada acao nas variaveis que o inim
         instance_create_layer: () => { const e = {life_max: 100, life: 100, previous_life: 100, enemy_speed: 3, strength: 50}; created.push(e); return e; }
     });
     f.global.max_enemies = 100;
-    // repeat (n) do GML vira um for equivalente no JavaScript.
     const spawnSource = read('scripts/Script_execute_spawning/Script_execute_spawning.gml')
         .replace(/repeat \((\w+)\) \{/, 'for (let __r = 0; __r < $1; __r++) {');
     load(f.env, {}, spawnSource, ['Script_execute_spawning', 'Script_enemy_scaling']);
@@ -740,7 +725,6 @@ test('spawn aplica vida, velocidade e dano de cada acao nas variaveis que o inim
             assert.deepEqual([e.life_max, e.life, e.previous_life, e.enemy_speed, e.strength], [hp, hp, hp, spd, dmg], `acao ${action}`);
         }
     }
-    // Aos 60 s (nivel 2): vida +40% e dano +30%; a velocidade nao muda.
     f.env.Object_game.survival_time = 60;
     created.length = 0; f.env.Script_execute_spawning(1);
     assert.deepEqual([created[0].life, created[0].life_max, created[0].strength, created[0].enemy_speed], [70, 70, 13, 2]);
@@ -750,7 +734,6 @@ test('spawn aplica vida, velocidade e dano de cada acao nas variaveis que o inim
 const RUNNER = 'objects/Object_test_runner/';
 const runnerMacros = Object.fromEntries([...read(RUNNER + 'Create_0.gml').matchAll(/#macro (\w+) "([^"]+)"/g)].map(([, k, v]) => [k, v]));
 const runnerTotal = name => Number(read(RUNNER + 'Create_0.gml').match(new RegExp(`${name} = (\\d+)`))[1]);
-// Cada chamada equivale a abrir o jogo: globais novas, mas o mesmo disco.
 function runnerFixture(disk, resume) {
     const f = fixture();
     const runner = Object.fromEntries(['training_matches', 'validation_matches', 'initial_seed', 'configs', 'config_index', 'finished',
@@ -800,10 +783,8 @@ test('bateria de testes: 6 combinacoes de treino + validacao, cada uma do zero, 
             assert.deepEqual(f.global.ai_q_table, {}); assert.equal(f.global.ai_training_decisions, 0);
             assert.equal(f.global.ai_epsilon, constants.PLAYER_AI_EPSILON_START);
             brains.add(f.global.ai_brain); models.add(f.global.player_model_id);
-            // Simula o aprendizado da combinacao, que nao pode vazar para a proxima.
             f.global.ai_replay.push(1); f.global.ai_q_table.x = [1]; f.global.ai_training_decisions = 9; f.global.ai_epsilon = 0.1;
         }
-        // Nenhum treino pode ocorrer depois da primeira validacao.
         if (f.global.player_ai_training) { assert.equal(run.validation, 0); run.train++; } else run.validation++;
         assert(brains.has(f.global.ai_brain), 'a validacao usa a rede treinada');
         total++; t.match();
@@ -828,14 +809,12 @@ test('bateria retoma de onde parou, com todo o aprendizado', () => {
     const keys = ['match_counter', 'player_model_id', 'director_model_id', 'ai_replay', 'ai_replay_next', 'ai_q_table', 'ai_epsilon', 'ai_training_decisions',
         'ai_melee_training_decisions', 'ai_ranged_training_decisions', 'ai_adapt_melee', 'ai_adapt_ranged', 'ai_target_sync_timer', 'current_character', 'player_ai_training', 'bot_mode'];
     const expected = JSON.stringify(keys.map(k => g[k]));
-    // Fechar no meio da partida seguinte descarta so essa partida.
     g.ai_brain.weights_ih[3][4] = 9; g.ai_epsilon = 9; t.f.env.roomEnd();
     t = runnerFixture(disk, true).open(); g = t.f.global;
     assert.equal(JSON.stringify(keys.map(k => g[k])), expected);
     assert.equal(g.ai_brain.weights_ih[3][4], 0.777); assert.equal(g.ai_target_brain.weights_ho[2][1], 0.555);
     assert.equal(typeof g.ai_brain.forward, 'function'); assert.equal(typeof g.ai_target_brain.forward, 'function');
     assert.equal(t.runner.director, 'Q_TABLE'); assert.equal(t.f.env.room, 'game');
-    // Retomar durante a validacao mantem os pesos congelados.
     while (g.match_counter <= train) t.match();
     t = runnerFixture(disk, true).open(); assert.equal(t.f.global.player_ai_training, false);
     let left = 0; while (!t.closed && left < 5000) { t.match(); left++; }

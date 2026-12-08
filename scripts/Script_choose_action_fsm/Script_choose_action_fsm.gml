@@ -1,12 +1,3 @@
-// Diretor FSM: maquina de estados com memoria entre decisoes (a cada 3 s).
-//
-//   BUILD_UP --(sala cheia ou 4 decisoes)--> PEAK --(2 decisoes)--> RELAX
-//      ^                                                             |
-//      +----------(poucos inimigos e >= 2 decisoes, ou sala vazia)---+
-//
-//   Qualquer estado --(vida < 30%)--> RECOVERY --(vida >= 50%)--> BUILD_UP
-//
-// Acoes: 0 NO_SPAWN, 1 FAST_SWARM, 2 TANK_FRONT, 3 FAST_HIGH_DAMAGE_MIXED, 4 BALANCED_FRONT, 5 MAX_ENEMY_SWARM
 #macro FSM_LOW_HP 0.3
 #macro FSM_RECOVERED_HP 0.5
 #macro FSM_PEAK_FILL 0.8
@@ -19,7 +10,6 @@ function Script_choose_action_fsm(_current_state) {
 	if (!variable_instance_exists(id, "fsm_state")) Script_fsm_reset();
 	var _m = Script_director_metrics();
 
-	// 1. Transicoes: dependem do estado atual, do tempo nele e da situacao do jogo.
 	var _next = fsm_state;
 	if (fsm_state != "RECOVERY" && _m.hp < FSM_LOW_HP) {
 		_next = "RECOVERY";
@@ -32,7 +22,6 @@ function Script_choose_action_fsm(_current_state) {
 				if (fsm_state_time >= FSM_PEAK_DECISIONS) _next = "RELAX";
 				break;
 			case "RELAX":
-				// Sala vazia sempre encerra o alivio: evita partidas sem inimigos para sempre.
 				if (_m.enemies == 0 || (fsm_state_time >= FSM_RELAX_MIN_DECISIONS && _m.fill < FSM_RELAX_EXIT_FILL)) _next = "BUILD_UP";
 				break;
 			case "RECOVERY":
@@ -46,11 +35,9 @@ function Script_choose_action_fsm(_current_state) {
 		fsm_state_time = 0;
 	}
 
-	// 2. Acao do estado.
 	var _action = 0;
 	switch (fsm_state) {
 		case "BUILD_UP":
-			// Pressao crescente: tanques lentos -> equilibrado -> enxame rapido -> alto dano.
 			var _ramp = [2, 4, 1, 3];
 			_action = _ramp[min(fsm_state_time, array_length(_ramp) - 1)];
 			break;
@@ -61,7 +48,6 @@ function Script_choose_action_fsm(_current_state) {
 			_action = 0;
 			break;
 		case "RECOVERY":
-			// Com vida baixa so alivia; se a sala esvaziar, uma onda leve evita o travamento.
 			_action = (_m.enemies == 0) ? 4 : 0;
 			break;
 	}

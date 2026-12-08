@@ -27,10 +27,7 @@
   "resourceType":"GMObject",
   "resourceVersion":"2.0",
   "solid":false,
-  "spriteId":{
-    "name":"Sprite_edges_horizontally",
-    "path":"sprites/Sprite_edges_horizontally/Sprite_edges_horizontally.yy",
-  },
+  "spriteId":null,
   "spriteMaskId":null,
   "visible":true,
 }

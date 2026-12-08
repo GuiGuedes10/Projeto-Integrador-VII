@@ -1,5 +1,4 @@
 if (global.game_paused || life <= 0 || other.life <= 0 || dash_started) exit;
-// Durante a invencibilidade nenhum inimigo causa dano, nem outros no mesmo frame.
 if (invincible_timer > 0) exit;
 
 

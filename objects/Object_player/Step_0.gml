@@ -1,8 +1,6 @@
-// A IA e o teclado/mouse fornecem a mesma interface de comandos.
 player_input = (global.bot_mode == "DESLIGADO") ? Object_input : Object_player_ai;
 
 if (global.game_paused) exit;
-// Pausas (level up) congelam o contador.
 if (invincible_timer > 0) invincible_timer--;
 if (life <= 0) {
     currently_state = state.dead;

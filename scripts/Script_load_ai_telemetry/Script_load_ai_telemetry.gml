@@ -4,7 +4,6 @@ function Script_player_ai_model_valid(_model) {
     for (var i = 0; i < array_length(_fields); i++) {
         if (!struct_exists(_model, _fields[i])) return false;
     }
-    // Modelos anteriores ao v7 tem pesos saturados e outra codificacao de direcao: nao sao migrados.
     var _is_current_model = (_model.model_version == PLAYER_AI_MODEL_VERSION && _model.input_size == PLAYER_AI_INPUT_SIZE);
     if (!_is_current_model || _model.action_version != PLAYER_AI_ACTION_VERSION) return false;
     if (_model.hidden_size != PLAYER_AI_HIDDEN_SIZE || _model.output_size != player_ai_action.count) return false;
@@ -70,7 +69,6 @@ function Script_load_ai_telemetry(_filename) {
             var _adaptive = (struct_exists(_model, "adaptive_exploration") && is_struct(_model.adaptive_exploration)) ? _model.adaptive_exploration : {};
             global.ai_adapt_melee = Script_player_ai_adapt_from_save(_adaptive, "melee");
             global.ai_adapt_ranged = Script_player_ai_adapt_from_save(_adaptive, "ranged");
-            // Experiencias e rede alvo pertenciam ao cerebro anterior.
             Script_player_ai_learning_clear();
             if (instance_exists(Object_player_ai)) {
                 with (Object_player_ai) Script_player_ai_reset();
@@ -87,7 +85,6 @@ function Script_load_ai_telemetry(_filename) {
 }
 
 
-// Restaura o estado adaptativo salvo; campos ausentes ou invalidos recomecam do zero.
 function Script_player_ai_adapt_from_save(_adaptive, _key) {
     var _state = Script_player_ai_adapt_new();
     if (!struct_exists(_adaptive, _key)) return _state;

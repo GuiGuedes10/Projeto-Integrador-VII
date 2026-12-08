@@ -1,5 +1,3 @@
-// Dificuldade progressiva: a cada 30 s vivo (mesmo ritmo do limite de inimigos) os novos
-// inimigos nascem com mais vida e dano. Sem teto, para que toda partida tenha fim.
 #macro ENEMY_SCALING_SECONDS 30
 #macro ENEMY_SCALING_HP 0.20
 #macro ENEMY_SCALING_DAMAGE 0.15
@@ -111,10 +109,9 @@ function Script_execute_spawning(action_chosen){
 	    _spawn_y = clamp(_spawn_y, 64, room_height - 64);
     
 	    var _inst = instance_create_layer(_spawn_x, _spawn_y, "Instances", Object_enemy);
-	    // Atributos lidos pelo inimigo: enemy_speed (Script_enemy_walk) e strength (colisao com o jogador).
 	    _inst.life_max = _enemy_hp;
 	    _inst.life = _enemy_hp;
-	    _inst.previous_life = _enemy_hp; // evita o flash de dano ao nascer
+	    _inst.previous_life = _enemy_hp;
 	    _inst.enemy_speed = _enemy_spd;
 	    _inst.strength = _enemy_dmg;
 	}

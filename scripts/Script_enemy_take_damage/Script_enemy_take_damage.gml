@@ -1,4 +1,3 @@
-// Registra dano real e a passagem de vivo para morto uma unica vez.
 function Script_enemy_take_damage(_enemy, _damage) {
     if (global.game_paused || !instance_exists(_enemy) || _enemy.life <= 0 || _damage <= 0) return 0;
 

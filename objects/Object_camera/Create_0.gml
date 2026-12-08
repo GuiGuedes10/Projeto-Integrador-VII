@@ -1,4 +1,3 @@
-// Camera e viewport separados: o zoom nao aumenta a janela alem do monitor.
 camera_zoom = 2;
 cam_width = 1920 / camera_zoom;
 cam_height = 1080 / camera_zoom;
@@ -18,7 +17,6 @@ var _start_y = instance_exists(Object_player) ? Object_player.y - cam_height / 2
 camera = camera_create_view(_start_x, _start_y, cam_width, cam_height, 0, -1, -1, -1, -1, -1);
 view_set_camera(0, camera);
 
-// O motor dimensiona a application_surface a partir do viewport.
 var _window_scale = min(1, min(display_get_width() * 0.9 / _render_width, display_get_height() * 0.9 / _render_height));
 window_set_size(floor(_render_width * _window_scale), floor(_render_height * _window_scale));
 window_center();

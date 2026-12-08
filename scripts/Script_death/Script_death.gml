@@ -12,7 +12,6 @@ function Script_death(){
     var _match_id = global.match_counter;
     
     var _character = (object_index == Object_player_meele) ? "MELEE" : "RANGED";
-    // So partidas de treinamento alimentam a exploracao adaptativa.
     if (global.bot_mode != "DESLIGADO" && global.player_ai_training) {
         Script_player_ai_adapt_record_match(_character == "RANGED", Object_game.survival_time);
     }

@@ -14,7 +14,6 @@ function Script_get_game_state(){
 	return "WPN_" + _player_type + "_HP_" + _state_hp + "_ENEMIES_" + _state_enemies;
 }
 
-// Medidas continuas usadas pela FSM e pela UTILITY (o estado em texto acima continua servindo a Q-table).
 function Script_director_metrics() {
 	var _player = instance_find(Object_player, 0);
 	var _hp = (_player == noone) ? 1 : clamp(_player.life / max(1, _player.max_life), 0, 1);

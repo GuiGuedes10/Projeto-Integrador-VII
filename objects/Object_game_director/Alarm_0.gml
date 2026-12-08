@@ -22,7 +22,6 @@ var _current_state = Script_get_game_state();
 var _action_chosen;
 var _action_names = ["NO_SPAWN", "FAST_SWARM", "TANK_FRONT", "FAST_HIGH_DAMAGE_MIXED", "BALANCED_FRONT", "MAX_ENEMY_SWARM"];
 
-// A mesma recompensa permite comparar Q_TABLE, FSM e UTILITY.
 if (global.last_state != "") {
     var _reward = Script_update_q_table(
         global.last_state,

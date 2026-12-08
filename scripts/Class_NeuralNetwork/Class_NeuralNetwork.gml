@@ -90,7 +90,7 @@ function NeuralNetwork(_input_size, _hidden_size, _output_size) constructor {
         }
         
         for (var i = 0; i < hidden_size; i++) {
-            var _derivative = _hidden[i] * (1 - _hidden[i]); // Derivada da Sigmoid
+            var _derivative = _hidden[i] * (1 - _hidden[i]);
             var _grad = _hidden_errors[i] * _derivative;
             bias_h[i] += _learning_rate * _grad;
             for (var j = 0; j < input_size; j++) {

@@ -26,7 +26,6 @@ knockback_x = 0;
 knockback_y = 0;
 knockback_friction = 0.1;
 
-// Invencibilidade apos sofrer dano (contando o frame do acerto).
 invincible_frames_max = 15;
 invincible_timer = 0;
 
@@ -37,7 +36,6 @@ dash_circle = instance_create_layer(
 );
 
 dash_circle.target = id;
-// Fonte dos comandos usados pelo personagem.
 player_input = Object_input;
 
 total_damage_dealt = 0;
@@ -55,7 +53,6 @@ ai_mode_changed = false;
 total_healing_received = 0;
 total_potions_collected = 0;
 total_levels_gained = 0;
-// Registro por partida para a telemetria; repeticoes representam melhorias acumuladas.
 global.perks_collected = [];
 
 instance_create_layer(x, y, layer, Object_shadow, {
